@@ -1,6 +1,7 @@
 import { AppMenuButton } from "../AppRail";
 import {DrivePicker} from "../DrivePicker";
 import { hasPageContent } from "../journal/copies";
+import { RecordingGuard } from "../journal/voice";
 import { Glyph } from "./Glyph";
 import { Dialog } from "./Dialog";
 import { destinationError } from "../journal/entries";
@@ -798,9 +799,12 @@ function VoiceRecorder({ onDone }: { onDone: (file: File) => void }) {
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const chunks = useRef<Blob[]>([]);
+  const guard = useRef(new RecordingGuard());
   const stop = () => stream.current?.getTracks().forEach((t) => t.stop());
 
   useEffect(() => () => {
+    // Closing the dialog cancels the pending stop so nothing is attached.
+    guard.current.cancel();
     try {
       recorder.current?.state !== "inactive" && recorder.current?.stop();
     } catch {
@@ -827,10 +831,15 @@ function VoiceRecorder({ onDone }: { onDone: (file: File) => void }) {
       stream.current = s;
       const mr = new MediaRecorder(s);
       recorder.current = mr;
+      guard.current.begin();
       chunks.current = [];
       mr.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
       mr.onstop = () => {
         stop();
+        if (!guard.current.shouldAttach()) {
+          chunks.current = [];
+          return;
+        }
         const type = mr.mimeType || "audio/webm";
         const blob = new Blob(chunks.current, { type });
         if (!blob.size) return setError("Nothing was recorded. Try again.");
@@ -845,11 +854,23 @@ function VoiceRecorder({ onDone }: { onDone: (file: File) => void }) {
     }
   }
   function finish() {
+    guard.current.attach();
     try {
       recorder.current?.stop();
     } catch {
       /* nothing to stop */
     }
+    setRecording(false);
+  }
+  function cancel() {
+    guard.current.cancel();
+    try {
+      recorder.current?.state !== "inactive" && recorder.current?.stop();
+    } catch {
+      /* nothing to stop */
+    }
+    stop();
+    setSeconds(0);
     setRecording(false);
   }
   const mmss = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -863,9 +884,14 @@ function VoiceRecorder({ onDone }: { onDone: (file: File) => void }) {
         <span className={`inline-block size-3 border border-ink ${recording ? "bg-[var(--brand)]" : ""}`} aria-hidden />
         <span className="font-mono text-[18px]">{mmss}</span>
         {recording ? (
-          <button type="button" className="action primary ml-auto h-10 px-4" onClick={finish}>
-            Stop &amp; attach
-          </button>
+          <span className="ml-auto flex items-center gap-2">
+            <button type="button" className="action h-10 px-4" onClick={cancel}>
+              Cancel
+            </button>
+            <button type="button" className="action primary h-10 px-4" onClick={finish}>
+              Stop &amp; attach
+            </button>
+          </span>
         ) : (
           <button type="button" className="action primary ml-auto h-10 px-4" onClick={() => void begin()}>
             ● Record
