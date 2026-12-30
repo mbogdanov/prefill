@@ -583,7 +583,7 @@ export function Editor({
               />
               {j.prompts && canWrite && (
                 <p className="group text-[13.5px] leading-8 text-muted">
-                  {promptFor(right, promptOffset)}{" "}
+                  {promptFor(right, promptOffset, j.customPrompts)}{" "}
                   <button className="underline" onClick={() => setPromptOffset((n) => n + 1)}>
                     Another prompt
                   </button>{" "}

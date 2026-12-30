@@ -115,12 +115,30 @@ const PROMPTS = [
   "Where were you happiest today?",
 ];
 
-/** The same question for the same day on every device. */
-export function promptFor(day: string, offset=0): string {
+/** How many prompts one journal can hold, and how long each may be. */
+export const MAX_CUSTOM_PROMPTS = 20;
+export const MAX_PROMPT_LENGTH = 200;
+
+/** Trimmed, non-empty custom prompts, with blank lines and repeats of a prompt dropped. */
+export function cleanPrompts(list: readonly string[] | undefined): string[] {
+  if (!list?.length) return [];
+  const out: string[] = [];
+  for (const raw of list) {
+    const p = raw.trim();
+    if (p && !out.includes(p)) out.push(p);
+    if (out.length >= MAX_CUSTOM_PROMPTS) break;
+  }
+  return out;
+}
+
+/** The same question for the same day on every device, unless the journal has its own. */
+export function promptFor(day: string, offset = 0, custom?: readonly string[]): string {
+  const own = cleanPrompts(custom);
+  if (own.length) return own[((offset % own.length) + own.length) % own.length];
   const d = dayToDate(day);
   const start = new Date(d.getFullYear(), 0, 0);
   const n = Math.round((d.getTime() - start.getTime()) / 86400000);
-  return PROMPTS[(n+offset) % PROMPTS.length];
+  return PROMPTS[(n + offset) % PROMPTS.length];
 }
 
 // ── browsing: the calendar, On this day and search. All of it runs on decrypted pages in the browser.

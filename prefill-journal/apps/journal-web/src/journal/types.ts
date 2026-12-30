@@ -24,6 +24,8 @@ export type Journal = {
   ribbon: boolean;
   /** Show a short question on a fresh page. */
   prompts: boolean;
+  /** Questions this journal asks instead of the built-in ones. Empty or absent uses the built-in prompts. */
+  customPrompts?: string[];
   /** Photos keep their colour instead of the black-and-white default. */
   colour: boolean;
   /** The print style and fixing used last, so the next print starts the same way. */

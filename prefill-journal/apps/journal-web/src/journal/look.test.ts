@@ -54,6 +54,25 @@ test("page days put today last only when it can be written", async () => {
   assert.equal(promptFor("2026-12-11"), promptFor("2026-12-11"));
 });
 
+test("a journal can ask its own prompts, and falls back to the built-in ones", async () => {
+  const { promptFor, cleanPrompts, MAX_CUSTOM_PROMPTS } = await import("./look.ts");
+  const builtIn = promptFor("2026-12-11");
+  const custom = ["  What did I learn today?  ", "", "What am I grateful for?", "What did I learn today?"];
+  assert.deepEqual(cleanPrompts(custom), ["What did I learn today?", "What am I grateful for?"]);
+  assert.equal(promptFor("2026-12-11", 0, custom), "What did I learn today?");
+  assert.equal(promptFor("2026-12-11", 1, custom), "What am I grateful for?");
+  // Another prompt cycles through the custom list, then starts again
+  assert.equal(promptFor("2026-12-11", 2, custom), "What did I learn today?");
+  assert.equal(promptFor("2026-12-12", 0, custom), "What did I learn today?");
+  // Empty, blank or absent custom prompts leave the built-in question in place
+  assert.equal(promptFor("2026-12-11", 0, []), builtIn);
+  assert.equal(promptFor("2026-12-11", 0, ["   ", ""]), builtIn);
+  assert.equal(promptFor("2026-12-11", 0, undefined), builtIn);
+  // The list is capped
+  const many = Array.from({ length: 30 }, (_, i) => `Prompt ${i + 1}`);
+  assert.equal(cleanPrompts(many).length, MAX_CUSTOM_PROMPTS);
+});
+
 import { currentRun, firstLine, longestRun, matches, monthGrid, onThisDay, parseDay, searchTerms, snippet } from "./look.ts";
 
 test("month grid starts on Monday and shows six weeks", () => {

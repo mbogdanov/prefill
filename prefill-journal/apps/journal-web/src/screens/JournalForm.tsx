@@ -1,9 +1,9 @@
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
-import { COVER_LABEL, PAPER_LABEL, countHint } from "../journal/look";
+import { COVER_LABEL, MAX_CUSTOM_PROMPTS, MAX_PROMPT_LENGTH, PAPER_LABEL, countHint } from "../journal/look";
 import { COVERS, PAGE_COUNTS, PAPERS, type Journal, type PageCount } from "../journal/types";
 import { Kbd, ToolButton } from "../ui";
 
-export type JournalPick = Pick<Journal, "name" | "cover" | "size" | "paper" | "pages" | "band" | "ribbon" | "prompts" | "colour">;
+export type JournalPick = Pick<Journal, "name" | "cover" | "size" | "paper" | "pages" | "band" | "ribbon" | "prompts" | "colour" | "customPrompts">;
 
 /**
  * Make a journal, or change one you have: a name, and a few choices. Esc goes back.
@@ -111,6 +111,19 @@ export function JournalForm({
               Colour photos
             </Toggle>
           </div>
+          {j.prompts && (
+            <label className="flex flex-col gap-1.5 text-[13px]">
+              <span className="font-semibold">Your own prompts</span>
+              <textarea
+                value={(j.customPrompts ?? []).join("\n")}
+                onChange={(e) => set({ customPrompts: e.target.value.split("\n").slice(0, MAX_CUSTOM_PROMPTS).map((p) => p.slice(0, MAX_PROMPT_LENGTH)) })}
+                rows={3}
+                placeholder="What did I learn today?&#10;What am I grateful for?"
+                className="resize-y border border-hair bg-paper px-2.5 py-2 text-[13.5px] font-normal outline-none placeholder:text-muted/70 focus:border-ink"
+              />
+              <span className="text-[12px] text-muted">One prompt per line. Leave it empty to use the built-in questions. Earlier pages keep the prompt they were written with.</span>
+            </label>
+          )}
         </Choice>
 
         <div className="flex flex-col gap-4 pt-2">
