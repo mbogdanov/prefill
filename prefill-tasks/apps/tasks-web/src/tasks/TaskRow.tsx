@@ -58,15 +58,17 @@ export const TaskRow = memo(function TaskRow({ task, ctx }: { task: Entry<Task>;
         </button>
         {justDone && <CompletionBurst variant="row" />}
       </span>
-      <button
-        type="button"
-        className="min-w-0 flex-1 cursor-pointer [overflow-wrap:anywhere] bg-transparent py-2 text-left text-[14.5px] leading-[1.35] md:py-0 max-md:text-[15px]"
-        onClick={() => ctx.onOpen(task.id)}
-      >
-        <span className={justDone ? "strike" : done ? "struck" : ""}>{t.title || "Untitled"}</span>
-        {/* On phones the details sit under the title. */}
+      <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          className="block w-full cursor-pointer [overflow-wrap:anywhere] bg-transparent py-2 text-left text-[14.5px] leading-[1.35] md:py-0 max-md:text-[15px]"
+          onClick={() => ctx.onOpen(task.id)}
+        >
+          <span className={justDone ? "strike" : done ? "struck" : ""}>{t.title || "Untitled"}</span>
+        </button>
+        {/* On phones the details sit under the title, as siblings so buttons never nest. */}
         <Meta task={task} ctx={ctx} list={list} late={late} subDone={subDone} justDone={justDone} className="mt-1 flex md:hidden" />
-      </button>
+      </div>
       <Meta task={task} ctx={ctx} list={list} late={late} subDone={subDone} justDone={justDone} className="hidden md:flex" />
     </div>
   );
@@ -77,7 +79,14 @@ function Meta({ task, ctx, list, late, subDone, justDone, className }: { task: E
   if (justDone) {
     return (
       <span className={`ml-auto items-center gap-3 font-mono text-[12px] ${className}`}>
-        <button type="button" onClick={() => ctx.onToggle(task.id)} className="flex items-center gap-1.5 text-ink">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            ctx.onToggle(task.id);
+          }}
+          className="flex items-center gap-1.5 text-ink"
+        >
           Undo <span className="kbd">Z</span>
         </button>
       </span>
