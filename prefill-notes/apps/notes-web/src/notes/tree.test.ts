@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { trashGroups, canMoveFolder, childFolders, childPages, descendants, pathOf, subtree, type Folder } from "./tree.ts";
+import { trashGroups, allTrashIds, canMoveFolder, childFolders, childPages, descendants, pathOf, subtree, type Folder } from "./tree.ts";
 import type { Entry, Page } from "./types.ts";
 
 const folder = (id: string, name: string, parent: string | null = null): Folder => ({ id, version: 1, data: { type: "notebook", name, cover: 0, created: 0, parent } });
@@ -34,6 +34,22 @@ test("pathOf and subtree", () => {
   const s = subtree(folders, pages, "a");
   assert.deepEqual(s.folderIds.sort(), ["a", "b", "c"]);
   assert.deepEqual(s.pageIds.sort(), ["p2", "p3"]);
+});
+
+test("allTrashIds collects every trashed record across groups", () => {
+  const trashed = (id: string, title: string, group: string, at: number): Entry<Page> => ({
+    id,
+    version: 1,
+    data: { type: "page", title, notebook: "", body: "", created: 0, updated: 0, trash: { group, at, name: title } },
+  });
+  const records = [
+    page("live", "Live", ""),
+    trashed("p1", "One", "g1", 10),
+    trashed("p2", "Two", "g1", 10),
+    trashed("p3", "Three", "g2", 20),
+  ];
+  assert.deepEqual(allTrashIds(records).sort(), ["p1", "p2", "p3"]);
+  assert.deepEqual(allTrashIds([page("live", "Live", "")]), []);
 });
 
 // ── workspace

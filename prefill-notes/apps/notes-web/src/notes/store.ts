@@ -463,6 +463,15 @@ export function useNotes(onUsage: (bytes: number) => void) {
       .map((e) => e.id);
     return remove(ids, group);
   }
+  /** Permanently delete every trash group. */
+  async function purgeAll() {
+    for (const group of trashGroups(
+      [...entries.current.values()].filter(
+        (e): e is Entry<Notebook | Page> => e.data.type === "page" || e.data.type === "notebook",
+      ),
+    ))
+      await purge(group.id);
+  }
   // Expire on a successful sync. Only delete records that still have this exact trash mark.
   const expired =
     state.status === "ready" && !reportedOpen.current
@@ -515,6 +524,7 @@ export function useNotes(onUsage: (bytes: number) => void) {
     moveToTrash,
     restore,
     purge,
+    purgeAll,
     star: (id: string) => edit<Page>(id, (p) => ({ ...p, starred: !p.starred })),
   };
 }

@@ -36,6 +36,7 @@ export function Library({
   show: (v: LibraryView) => void;
 }) {
   const [purging, setPurging] = useState("");
+  const [emptying, setEmptying] = useState(false);
   const [dest, setDest] = useState("");
   const p = typeof view === "object" && view.kind === "manage" ? notes.pages.find((p) => p.id === view.id) : undefined;
   const [title, setTitle] = useState(p?.data.title ?? "");
@@ -121,6 +122,34 @@ export function Library({
           <p className="border-b border-hair p-4 text-muted">
             {notes.trash.length ? "Items and their attachments count toward storage. Items expire after 30 days." : "Trash is empty."}
           </p>
+          {notes.trash.length > 0 && (
+            <div className="space-y-2 border-b border-hair p-4">
+              {emptying ? (
+                <>
+                  <p>This permanently deletes everything in Trash. You can’t undo it.</p>
+                  <div className="flex justify-end gap-2">
+                    <button className="action" onClick={() => setEmptying(false)}>
+                      Cancel
+                    </button>
+                    <button
+                      className="action primary"
+                      onClick={() => {
+                        setEmptying(false);
+                        setPurging("");
+                        void notes.purgeAll();
+                      }}
+                    >
+                      Delete forever
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button className="action" onClick={() => setEmptying(true)}>
+                  Empty trash
+                </button>
+              )}
+            </div>
+          )}
           {notes.trash.map((g) => (
             <div key={g.id} className="space-y-2 border-b border-hair p-4">
               <strong className="block break-words">{g.name}</strong>

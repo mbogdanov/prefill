@@ -83,3 +83,8 @@ export function trashGroups(records: Entry<Notebook | Page>[]) {
   }
   return [...groups.values()].sort((a, b) => b.at - a.at);
 }
+
+/** Every record currently in Trash, across all trash groups. */
+export function allTrashIds(records: Entry<Notebook | Page>[]): string[] {
+  return trashGroups(records).flatMap((g) => g.ids);
+}
