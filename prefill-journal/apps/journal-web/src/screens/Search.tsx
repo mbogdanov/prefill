@@ -2,7 +2,7 @@ import { entryText } from "../journal/entries";
 import { fileKind, fileUrl } from "../journal/files";
 import type { FileRec } from "../journal/types";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { matches, pageDate, parseDay, searchTerms, snippet } from "../journal/look";
+import { ANY_MOOD, matches, moodMatches, moodOptions, pageDate, parseDay, searchTerms, snippet } from "../journal/look";
 import type { Journals } from "../journal/store";
 import type { Entry, Page } from "../journal/types";
 import { Kbd } from "../ui";
@@ -43,6 +43,8 @@ export function Search({
     });
   const [q, setQ] = useState("");
   const [series, setSeries] = useState("all");
+  const [mood, setMood] = useState(ANY_MOOD);
+  const moods = useMemo(() => moodOptions(store.settings.customMoods), [store.settings.customMoods]);
   const [active, setActive] = useState(0);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -73,12 +75,13 @@ export function Search({
         (kind === "Files" && !p.data.prints?.length)
       )
         continue;
+      if (!moodMatches(p.data.mood, mood)) continue;
       if (!terms.length || matches(text(p.data), terms)) out.push(p);
     }
     return out.sort((a, b) => b.data.day.localeCompare(a.data.day) || a.id.localeCompare(b.id));
     // terms is derived from q
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, kind, from, to, invalidRange, series, store.pages, journals, store.files]);
+  }, [q, kind, from, to, invalidRange, series, mood, store.pages, journals, store.files]);
 
   const shown = Math.min(hits.length, limit);
   const hasMore = shown < hits.length;
@@ -245,6 +248,23 @@ export function Search({
               }}
             >
               {k}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Mood">
+          {[{ id: ANY_MOOD, label: "Any mood" }, ...moods].map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className="action"
+              aria-pressed={mood === m.id}
+              onClick={() => {
+                if (mood === m.id) return;
+                setMood(m.id);
+                resetResults();
+              }}
+            >
+              {m.label}
             </button>
           ))}
         </div>

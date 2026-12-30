@@ -1,4 +1,5 @@
-import type { Cover, Journal, Page, PageCount, Paper, Size } from "./types";
+import { MOODS } from "./types.ts";
+import type { Cover, CustomMood, Journal, Page, PageCount, Paper, Size } from "./types";
 
 /** Labels and on-screen sizes. Kept apart from the store so it can be tested on its own. */
 
@@ -282,4 +283,21 @@ export function yearDayA11y(
   const isToday = day === today;
   const ariaLabel = `${pageDate(day)}${written ? ", written" : ""}${moodLabel ? `, mood ${moodLabel.toLowerCase()}` : ""}${isToday ? ", today" : ""}`;
   return { ariaLabel, ariaCurrent: isToday ? "date" : undefined };
+}
+
+// ── search filters
+
+export const ANY_MOOD = "any";
+
+/** Built-in moods followed by the person's own, for the search mood filter. */
+export function moodOptions(customMoods: readonly CustomMood[] = []): { id: string; label: string; color: string }[] {
+  return [
+    ...MOODS.map((m) => ({ id: m.id, label: m.label, color: m.color })),
+    ...customMoods.map((m) => ({ id: m.id, label: m.label, color: m.color })),
+  ];
+}
+
+/** True when a page's mood passes the filter. "any" keeps pages with and without a mood. */
+export function moodMatches(pageMood: string | undefined, wanted: string): boolean {
+  return wanted === ANY_MOOD || pageMood === wanted;
 }

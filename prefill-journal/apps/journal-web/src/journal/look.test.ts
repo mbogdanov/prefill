@@ -54,7 +54,7 @@ test("page days put today last only when it can be written", async () => {
   assert.equal(promptFor("2026-12-11"), promptFor("2026-12-11"));
 });
 
-import { currentRun, firstLine, longestRun, matches, monthGrid, onThisDay, parseDay, searchTerms, snippet } from "./look.ts";
+import { ANY_MOOD, currentRun, firstLine, longestRun, matches, monthGrid, moodMatches, moodOptions, onThisDay, parseDay, searchTerms, snippet } from "./look.ts";
 
 test("month grid starts on Monday and shows six weeks", () => {
   const g = monthGrid(new Date(2026, 11, 1));
@@ -209,4 +209,16 @@ test("year grid announces today with aria-current=date and preserves written sta
     ariaLabel: `${pageDate("2026-12-27")}, written, mood calm`,
     ariaCurrent: undefined,
   });
+});
+
+test("mood search keeps any-mood pages and matches built-in and custom moods", () => {
+  const options = moodOptions([{ id: "custom-1", label: "Hopeful", color: "#123456" }]);
+  assert.deepEqual(options.map((m) => m.id), ["bright", "calm", "grateful", "focused", "tired", "low", "custom-1"]);
+  assert.equal(options.at(-1)?.label, "Hopeful");
+  assert.equal(moodMatches(undefined, ANY_MOOD), true);
+  assert.equal(moodMatches("calm", ANY_MOOD), true);
+  assert.equal(moodMatches("calm", "calm"), true);
+  assert.equal(moodMatches(undefined, "calm"), false);
+  assert.equal(moodMatches("bright", "calm"), false);
+  assert.equal(moodMatches("custom-1", "custom-1"), true);
 });
