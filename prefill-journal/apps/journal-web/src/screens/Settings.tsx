@@ -3,7 +3,7 @@ import type { Me } from "../api";
 import { fileBytes } from "../journal/files";
 import { PEN_LABEL } from "../journal/look";
 import type { Journals } from "../journal/store";
-import { dayFromName, doodleSvg, groupImports, importBody, pageMarkdown, printFileName, safeName } from "../journal/transfer";
+import { dayFromName, dayInExportRange, doodleSvg, exportRangeError, groupImports, importBody, pageMarkdown, printFileName, safeName } from "../journal/transfer";
 import { saveAll, savedNote, type Item } from "../download";
 import { LOCK_MINUTES, PAGE_COUNTS, PENS, TEXT_SIZES, type Entry, type FileRec, type Page, type Settings as Prefs } from "../journal/types";
 import { ACCENTS, setAccent, setTheme, THEMES, useAccent, useTheme, type AccentMode } from "../theme";
@@ -244,8 +244,13 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) 
 /** Everything, saved by this device: Markdown, one file per day, plus the original files. */
 export function ExportAll({ store, journal, day: onlyDay }: { store: Journals; journal?: string; day?: string }) {
   const [state, setState] = useState<{ busy: boolean; note?: string }>({ busy: false });
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const range = Boolean(from || to);
 
   async function run() {
+    const rangeError = onlyDay ? null : exportRangeError(from, to);
+    if (rangeError) return setState({ busy: false, note: rangeError });
     setState({ busy: true, note: "Gathering pages…" });
     const entries: Item[] = [];
     const enc = new TextEncoder();
@@ -259,7 +264,8 @@ export function ExportAll({ store, journal, day: onlyDay }: { store: Journals; j
         used.add(folder);
         const byDay = new Map<string, Entry<Page>[]>();
         for (const p of store.pages)
-          if (p.data.journal === j.id && (!onlyDay || p.data.day === onlyDay)) byDay.set(p.data.day, [...(byDay.get(p.data.day) ?? []), p]);
+          if (p.data.journal === j.id && (!onlyDay || p.data.day === onlyDay) && (onlyDay || dayInExportRange(p.data.day, from, to)))
+            byDay.set(p.data.day, [...(byDay.get(p.data.day) ?? []), p]);
         for (const [day, list] of [...byDay].sort(([a], [b]) => a.localeCompare(b))) {
           const pages = list.sort((a, b) => a.data.created - b.data.created).map((p) => p.data);
           const recs = new Map<string, FileRec>();
@@ -286,7 +292,7 @@ export function ExportAll({ store, journal, day: onlyDay }: { store: Journals; j
     } catch {
       return setState({ busy: false, note: "Couldn't prepare the export. Try again." });
     }
-    if (!entries.length) return setState({ busy: false, note: "There's nothing to export yet." });
+    if (!entries.length) return setState({ busy: false, note: range ? "No entries fall in that date range." : "There's nothing to export yet." });
     try {
       const out = await saveAll(entries, `prefill-journal-${new Date().toISOString().slice(0, 10)}`, (done, total) =>
         setState({ busy: true, note: `Saving ${Math.min(done + 1, total)} of ${total}. Keep this tab open.` }),
@@ -303,6 +309,25 @@ export function ExportAll({ store, journal, day: onlyDay }: { store: Journals; j
       hint="Markdown, one file per day, plus the original photos and files, into a folder or as zips. Decrypted on this device."
     >
       <div className="flex flex-col items-start gap-1.5 sm:items-end">
+        {!onlyDay && (
+          <div className="flex flex-wrap items-end gap-2">
+            {([["Start date", from, setFrom], ["End date", to, setTo]] as const).map(([label, value, set]) => (
+              <label key={label} className="text-xs">
+                {label}
+                <input
+                  type="date"
+                  aria-label={label}
+                  value={value}
+                  onChange={(e) => {
+                    set(e.target.value);
+                    if (state.note) setState({ busy: false });
+                  }}
+                  className="block h-9 min-w-0 border border-hair bg-sheet px-1"
+                />
+              </label>
+            ))}
+          </div>
+        )}
         <ToolButton onClick={run} disabled={state.busy}>
           {state.busy ? "Exporting…" : "Export"}
         </ToolButton>

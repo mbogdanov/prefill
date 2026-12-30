@@ -1,7 +1,7 @@
 import { matchesSave } from "./copies.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dayFromName, doodleSvg, groupImports, importBody, linkPath, pageMarkdown, printFileName, safeName } from "./transfer.ts";
+import { dayFromName, dayInExportRange, doodleSvg, exportRangeError, groupImports, importBody, linkPath, pageMarkdown, printFileName, safeName } from "./transfer.ts";
 import type { FileRec, Page } from "./types.ts";
 
 test("names are safe on every system", () => {
@@ -133,4 +133,18 @@ test("recognize an unacknowledged save without treating divergent edits as local
   assert.ok(!matchesSave(old, current));
   assert.ok(!matchesSave({ ...old, starred: true }, current, attempts));
   assert.ok(!matchesSave(page({ body: "Other" }), current, attempts));
+});
+
+test("a journal export date range includes both ends and explains a reversed range", () => {
+  assert.equal(exportRangeError("", ""), null);
+  assert.equal(exportRangeError("2026-12-01", "2026-12-31"), null);
+  assert.equal(exportRangeError("2026-12-01", "2026-12-01"), null);
+  assert.match(exportRangeError("2026-12-31", "2026-12-01") ?? "", /start date is after the end date/);
+  assert.equal(dayInExportRange("2026-12-01", "2026-12-01", "2026-12-31"), true);
+  assert.equal(dayInExportRange("2026-12-31", "2026-12-01", "2026-12-31"), true);
+  assert.equal(dayInExportRange("2026-11-30", "2026-12-01", "2026-12-31"), false);
+  assert.equal(dayInExportRange("2027-01-01", "2026-12-01", "2026-12-31"), false);
+  assert.equal(dayInExportRange("2026-12-15", "", ""), true);
+  assert.equal(dayInExportRange("2026-12-15", "2026-12-10", ""), true);
+  assert.equal(dayInExportRange("2026-12-15", "", "2026-12-10"), false);
 });

@@ -139,3 +139,18 @@ export function groupImports(entries: readonly { day: string; body: string }[], 
   }
   return [...days].map(([day, body]) => ({ day, body }));
 }
+
+// ── export date range
+
+/** Why a date range can't be exported, or null when it can. Both dates are included. */
+export function exportRangeError(from?: string, to?: string): string | null {
+  if (from && to && from > to) return "The start date is after the end date. Choose a start date on or before the end date.";
+  return null;
+}
+
+/** True when a day falls inside the chosen export range. An empty bound is open. */
+export function dayInExportRange(day: string, from?: string, to?: string): boolean {
+  if (from && day < from) return false;
+  if (to && day > to) return false;
+  return true;
+}
