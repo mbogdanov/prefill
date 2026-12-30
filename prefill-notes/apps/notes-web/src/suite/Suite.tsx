@@ -18,6 +18,7 @@ import { modKey } from "../platform";
 import { exportFolder } from "./export";
 import { moveWouldCycle } from "./move";
 import { confirmRecursiveTrash, planRecursiveRestore, planRecursiveTrash } from "./trash";
+import { summarizeStorage } from "./storage-breakdown";
 import { selectedFileBytes } from "./bulk-selection";
 import { BulkSelectionSummary } from "./BulkSelectionSummary";
 import { scanDuplicateFiles, startDuplicateScan } from "./duplicates";
@@ -495,8 +496,9 @@ function AccountMenu({ me, onAccount, onSettings, onLogout }: { me: Me; onAccoun
 }
 
 /** Storage meter dialog: what uses the space, by app and by file type. */
-function StorageBreakdown({ items, used, limit, onPlan, onClose }: { items: Item[]; used: number; limit: number; onPlan: () => void; onClose: () => void }) {
+function StorageBreakdown({ items, used, limit, onPlan, onClose, onReviewTrash }: { items: Item[]; used: number; limit: number; onPlan: () => void; onClose: () => void; onReviewTrash: () => void }) {
   const live = items.filter((i) => !i.data.driveTrash);
+  const summary = summarizeStorage(items, itemBytes);
   const byApp = new Map<string, number>();
   const byKind = new Map<string, number>();
   let total = 0;
@@ -546,6 +548,14 @@ function StorageBreakdown({ items, used, limit, onPlan, onClose }: { items: Item
           {!rows(byKind).length && <p className="preview-note">Nothing stored yet.</p>}
         </section>
       </div>
+      {summary.trash.count > 0 && (
+        <div className="storage-row storage-trash-row">
+          <span>Trash</span>
+          <span className="storage-bar"><i style={{ width: `${Math.max(2, pct(summary.trash.bytes))}%` }} /></span>
+          <b>{summary.trash.count} {summary.trash.count === 1 ? "item" : "items"} · {formatBytes(summary.trash.bytes)}</b>
+          <button type="button" onClick={onReviewTrash}>Review Trash</button>
+        </div>
+      )}
       <p className="preview-note">Sizes are approximate: documents and sheets are measured after decryption in this browser; small records are rounded to zero.</p>
       <div className="dialog-actions storage-actions">
         <button type="button" className="solid" onClick={() => (onClose(), onPlan())}>
@@ -3015,7 +3025,7 @@ export default function Suite(props: Props) {
         </Modal>
       )}
       {palette && <SuitePalette items={items.filter((i) => !i.data.driveTrash)} commands={paletteCommands} onOpenItem={paletteOpenItem} onClose={() => setPalette(false)} />}
-      {storageOpen && <Modal close={() => setStorageOpen(false)} label="Account storage"><StorageBreakdown items={items} used={used} limit={limit} onClose={() => setStorageOpen(false)} onPlan={() => account(() => onOpenSecurity("plan"))} /></Modal>}
+      {storageOpen && <Modal close={() => setStorageOpen(false)} label="Account storage"><StorageBreakdown items={items} used={used} limit={limit} onClose={() => setStorageOpen(false)} onPlan={() => account(() => onOpenSecurity("plan"))} onReviewTrash={() => { setStorageOpen(false); home("", "Trash"); }} /></Modal>}
       {moreMenu && phone && current && (
         <div className="phone-more-sheet" role="dialog" aria-modal="true" aria-label="More actions" onClick={(e) => e.target === e.currentTarget && setMoreMenu(false)}>
           <div className="phone-sheet">
