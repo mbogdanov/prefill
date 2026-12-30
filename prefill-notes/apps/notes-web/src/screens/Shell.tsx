@@ -1,4 +1,5 @@
 import { Library, type LibraryView } from "./Library";
+import { pageMarkdown } from "../notes/export-all";
 import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Me } from "../api";
 import { AppRail } from "../AppRail";
@@ -251,7 +252,7 @@ export function Shell({
         walk(f.id, depth + 1);
       }
       for (const p of childPages(notes.pages, notes.notebooks, parent))
-        out.push(`${h} ${p.data.title || "Untitled"}\n\n${isCanvas(p.data) ? "(drawing)" : isPdfPage(p.data) ? exportOf(p.data).text : p.data.body}\n`);
+        out.push(pageMarkdown(p.data, depth, isCanvas(p.data) || !isPdfPage(p.data) ? "" : exportOf(p.data).text));
     };
     walk(null, 0);
     download("prefill Notes export.md", out.join("\n"));
