@@ -77,6 +77,7 @@ export const api = {
   subscribePush: (endpoint: string, label: string) => call<{ ok: true }>("/api/push/subscriptions", { endpoint, label }),
   pushDevices: () => call<PushDevice[]>("/api/push/subscriptions"),
   pausePushDevice: (id: string, paused: boolean) => call<{ ok: true }>(`/api/push/subscriptions/${id}`, { paused }, "PATCH"),
+  renamePushDevice: (id: string, label: string) => call<{ ok: true }>(`/api/push/subscriptions/${id}`, { label }, "PATCH"),
   removePushDevice: (id: string) => call<{ ok: true }>(`/api/push/subscriptions/${id}`, undefined, "DELETE"),
   testPush: () => call<TestPushResult>("/api/push/test", {}),
   unsubscribePush: (endpoint: string) => call<{ ok: true }>(`/api/push/subscriptions?endpoint=${encodeURIComponent(endpoint)}`, undefined, "DELETE"),

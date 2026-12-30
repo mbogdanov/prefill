@@ -192,7 +192,7 @@ pub async fn subscribe(State(state): State<AppState>, headers: HeaderMap, Json(s
     // Re-registering the same browser keeps its pause and history, unless it changed hands.
     sqlx::query(
         "INSERT INTO push_subscriptions (endpoint, user_id, label) VALUES ($1, $2, $3)
-         ON CONFLICT (endpoint) DO UPDATE SET label = $3,
+         ON CONFLICT (endpoint) DO UPDATE SET label = CASE WHEN push_subscriptions.user_id = $2 THEN COALESCE(NULLIF(push_subscriptions.label, ''), $3) ELSE $3 END,
              paused = CASE WHEN push_subscriptions.user_id = $2 THEN push_subscriptions.paused ELSE false END,
              created_at = CASE WHEN push_subscriptions.user_id = $2 THEN push_subscriptions.created_at ELSE now() END,
              user_id = $2",
@@ -250,17 +250,36 @@ pub async fn devices(State(state): State<AppState>, headers: HeaderMap) -> Resul
     ))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 pub struct DevicePatch {
-    paused: bool,
+    #[serde(default)]
+    paused: Option<bool>,
+    #[serde(default)]
+    label: Option<String>,
+}
+
+fn validate_device_label(raw: &str) -> Result<String, ApiError> {
+    let label = clean_label(raw);
+    if label.is_empty() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "bad_label"));
+    }
+    Ok(label)
 }
 
 pub async fn pause_device(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<Uuid>, Json(p): Json<DevicePatch>) -> Result<Json<Done>, ApiError> {
     let user = session_user(&state, &headers).await?;
-    let n = sqlx::query("UPDATE push_subscriptions SET paused = $3 WHERE user_id = $1 AND id = $2")
+    let label = match &p.label {
+        Some(raw) => Some(validate_device_label(raw)?),
+        None => None,
+    };
+    if p.paused.is_none() && label.is_none() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "empty_patch"));
+    }
+    let n = sqlx::query("UPDATE push_subscriptions SET paused = COALESCE($3, paused), label = COALESCE($4, label) WHERE user_id = $1 AND id = $2")
         .bind(user.id)
         .bind(id)
         .bind(p.paused)
+        .bind(label)
         .execute(&state.db)
         .await
         .map_err(db_error)?
@@ -605,6 +624,32 @@ mod tests {
         assert_eq!(send_due_with(&db, Some(&deliver)).await.unwrap(), 1);
         assert_eq!(send_due_with(&db, Some(&deliver)).await.unwrap(), 0);
         assert_eq!(*deliveries.lock().unwrap(), vec![due_user]);
+    }
+
+    #[test]
+    fn device_patch_accepts_partial_updates() {
+        let only_paused: DevicePatch = serde_json::from_str(r#"{"paused":true}"#).unwrap();
+        assert_eq!(only_paused.paused, Some(true));
+        assert!(only_paused.label.is_none());
+        let only_label: DevicePatch = serde_json::from_str(r#"{"label":"Work laptop"}"#).unwrap();
+        assert!(only_label.paused.is_none());
+        assert_eq!(only_label.label.as_deref(), Some("Work laptop"));
+        let both: DevicePatch = serde_json::from_str(r#"{"paused":false,"label":"Home"}"#).unwrap();
+        assert_eq!(both.paused, Some(false));
+        assert_eq!(both.label.as_deref(), Some("Home"));
+        let empty: DevicePatch = serde_json::from_str("{}").unwrap();
+        assert!(empty.paused.is_none() && empty.label.is_none());
+    }
+
+    #[test]
+    fn device_labels_are_trimmed_sanitized_and_not_blank() {
+        assert_eq!(validate_device_label("  Work laptop  ").unwrap(), "Work laptop");
+        assert_eq!(validate_device_label("Work\u{0007} laptop").unwrap(), "Work laptop");
+        let long = "a".repeat(80);
+        assert_eq!(validate_device_label(&long).unwrap().chars().count(), 60);
+        let err = validate_device_label("   ").unwrap_err();
+        assert_eq!(err.0, StatusCode::BAD_REQUEST);
+        assert_eq!(err.1, "bad_label");
     }
 
     #[test]

@@ -223,6 +223,8 @@ function Reminders({ prefs, setPrefs, remote }: PrefProps & { remote: boolean })
   const [state, setState] = useState<PushState | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
 
   const load = () => {
     if (!remote) return setDevices([]);
@@ -284,6 +286,48 @@ function Reminders({ prefs, setPrefs, remote }: PrefProps & { remote: boolean })
             title={d.label || "A browser"}
             hint={[d.endpoint === here ? "This browser" : null, d.paused ? "Paused" : null, d.last_sent_at ? `Last reminder ${ago(d.last_sent_at)}` : `Added ${ago(d.created_at)}`].filter(Boolean).join(" · ")}
           >
+            {renaming === d.id ? (
+              <form
+                className="flex items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const label = renameValue.trim();
+                  if (!label) return;
+                  void run(async () => {
+                    await api.renamePushDevice(d.id, label);
+                    setRenaming(null);
+                  });
+                }}
+              >
+                <input
+                  autoFocus
+                  aria-label={`New name for ${d.label || "this device"}`}
+                  value={renameValue}
+                  maxLength={60}
+                  onChange={(e) => setRenameValue(e.target.value)}
+                  onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
+                  className="h-8 w-40 border border-ink bg-card px-2 font-mono text-[12.5px]"
+                />
+                <button type="submit" className={link} disabled={busy || !renameValue.trim()}>
+                  Save
+                </button>
+                <button type="button" className={link} onClick={() => setRenaming(null)}>
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setRenameValue(d.label || "");
+                  setRenaming(d.id);
+                }}
+                className={link}
+              >
+                Rename
+              </button>
+            )}
             <Switch on={!d.paused} label={`Reminders on ${d.label || "this device"}`} disabled={busy} onChange={(on) => run(() => api.pausePushDevice(d.id, !on))} />
             <button type="button" disabled={busy} onClick={() => remove(d)} className={link}>
               Remove
