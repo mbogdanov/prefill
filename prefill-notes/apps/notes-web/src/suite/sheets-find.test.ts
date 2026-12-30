@@ -214,6 +214,45 @@ test("sortRangeInPlace sorts numeric and text columns while preserving header an
   }
 });
 
+test("sortRangeInPlace moves cell styles with their rows and keeps the selection", () => {
+  const model = openWorkbook({
+    tabs: [
+      {
+        name: "Styled",
+        cells: {
+          A1: "Item", B1: "Cost",
+          A2: "Gamma", B2: "30",
+          A3: "Alpha", B3: "5",
+          A4: "Beta", B4: "100",
+        },
+      },
+    ],
+  });
+  try {
+    model.setSelectedRange(1, 1, 4, 2);
+    model.updateRangeStyle({ sheet: 0, row: 1, column: 1, width: 2, height: 1 }, "fill.color", "#ff0000");
+    model.updateRangeStyle({ sheet: 0, row: 3, column: 1, width: 2, height: 1 }, "fill.color", "#00ff00");
+    model.updateRangeStyle({ sheet: 0, row: 2, column: 1, width: 1, height: 1 }, "font.b", "true");
+    model.updateRangeStyle({ sheet: 0, row: 2, column: 2, width: 1, height: 1 }, "num_fmt", "0.00");
+    const before = [1, 2, 3, 4].map((r) => JSON.stringify(model.getCellStyle(0, r, 1).style.fill.color));
+    model.setSelectedCell(2, 2);
+    model.setSelectedRange(2, 2, 3, 3);
+    assert.equal(sortRangeInPlace(model, 0, 1, 1, 4, 2, 1, true, true), true);
+    assert.deepEqual([2, 3, 4].map((r) => model.getFormattedCellValue(0, r, 1)), ["Alpha", "Beta", "Gamma"]);
+    // Row that moved from 2 to 4 carries its fill and font; header style untouched.
+    const rowOfGamma = [2, 3, 4].find((r) => model.getFormattedCellValue(0, r, 1) === "Gamma")!;
+    assert.equal(JSON.stringify(model.getCellStyle(0, rowOfGamma, 1).style.fill.color), before[1]);
+    assert.equal(model.getCellStyle(0, rowOfGamma, 1).style.font.b, true);
+    assert.equal(model.getCellStyle(0, rowOfGamma, 2).style.num_fmt, "0.00");
+    assert.equal(JSON.stringify(model.getCellStyle(0, 4, 1).style.fill.color), before[1]);
+    // Header row keeps its style.
+    assert.equal(JSON.stringify(model.getCellStyle(0, 1, 1).style.fill.color), before[0]);
+    assert.deepEqual(model.getSelectedView().range, [2, 2, 3, 3]);
+  } finally {
+    model.free();
+  }
+});
+
 test("addView keeps header row pinned and gives the created sheet a clean name", () => {
   const model = openWorkbook({
     tabs: [
