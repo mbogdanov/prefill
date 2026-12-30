@@ -7,6 +7,7 @@ import { TYPE_FOLDER, TYPE_PAGE, dragHas } from "../notes/dnd";
 import type { useNotes } from "../notes/store";
 import { isCanvas } from "../notes/page";
 import { canMoveFolder, childFolders, childPages, pathOf, subtree, type Folder } from "../notes/tree";
+import { collapseAllFolders, hasExpandedFolders } from "../notes/sidebar-collapse";
 import type { Entry, Page } from "../notes/types";
 import { BASE } from "../base";
 import { Logo } from "../ui";
@@ -558,16 +559,27 @@ export function Sidebar({
           </div>
           <div className="mb-1 mt-4 flex items-center justify-between gap-2 px-2">
             <h2 className="text-xs text-muted">Pages and folders</h2>
-            <button
-              type="button"
-              aria-pressed={previews}
-              title="Show a first-line preview under each page"
-              onClick={() => setPreviews(!previews)}
-              className={`hidden h-6 items-center gap-1 px-1.5 font-mono text-[10.5px] md:inline-flex ${previews ? "text-ink" : "text-muted hover:text-ink"}`}
-            >
-              <span aria-hidden className={`inline-block size-2 border border-ink ${previews ? "bg-[var(--brand)]" : ""}`} />
-              Previews
-            </button>
+            <span className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setOpen(collapseAllFolders(open))}
+                disabled={!hasExpandedFolders(open)}
+                title="Close every expanded notebook"
+                className="inline-flex h-6 items-center px-1.5 font-mono text-[10.5px] text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Collapse all
+              </button>
+              <button
+                type="button"
+                aria-pressed={previews}
+                title="Show a first-line preview under each page"
+                onClick={() => setPreviews(!previews)}
+                className={`hidden h-6 items-center gap-1 px-1.5 font-mono text-[10.5px] md:inline-flex ${previews ? "text-ink" : "text-muted hover:text-ink"}`}
+              >
+                <span aria-hidden className={`inline-block size-2 border border-ink ${previews ? "bg-[var(--brand)]" : ""}`} />
+                Previews
+              </button>
+            </span>
           </div>
           <ul aria-label="Pages and folders">
             {renderChildren(null, 0)}
