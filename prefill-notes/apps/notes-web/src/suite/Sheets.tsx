@@ -1658,11 +1658,25 @@ export default function Sheets({
   const importTable = async (file: File) => {
     try {
       const isXlsx = /\.xlsx$/i.test(file.name);
+      const isOds = /\.ods$/i.test(file.name);
       const isCsvTsv = /\.(csv|tsv)$/i.test(file.name);
-      if (!isXlsx && !isCsvTsv) throw Error("Choose a CSV, TSV, or XLSX file.");
-      if (file.size > (isXlsx ? 10 : 2) * 1024 * 1024) throw Error(`Choose a file under ${isXlsx ? 10 : 2} MB.`);
+      if (!isXlsx && !isOds && !isCsvTsv) throw Error("Choose a CSV, TSV, XLSX, or ODS file.");
+      if (file.size > (isXlsx || isOds ? 10 : 2) * 1024 * 1024)
+        throw Error(`Choose a file under ${isXlsx || isOds ? 10 : 2} MB.`);
       const book = modelRef.current;
       if (!book) return;
+
+      if (isOds) {
+        const { parseOds } = await import("./ods.ts");
+        const { importTabsInPlace } = await import("./workbook.ts");
+        const tabs = parseOds(new Uint8Array(await file.arrayBuffer()));
+        const firstAdded = importTabsInPlace(book, tabs);
+        if (firstAdded >= 0) book.setSelectedSheet(firstAdded);
+        repaint();
+        commit();
+        flash(`Imported ${tabs.length} ${tabs.length === 1 ? "sheet" : "sheets"} from ${file.name}`);
+        return;
+      }
 
       if (isXlsx) {
         const imported = Model.fromXlsx(new Uint8Array(await file.arrayBuffer()), "Imported", "en", "UTC", "en");
@@ -1892,7 +1906,7 @@ export default function Sheets({
   const menus = (id: string) =>
     id === "file" ? (
       <div className="doc-menu sheet-menu" role="menu" aria-label="File">
-        <button type="button" role="menuitem" onClick={() => { setMenu(null); importInput.current?.click(); }}>Import CSV, TSV, or XLSX as new sheet…</button>
+        <button type="button" role="menuitem" onClick={() => { setMenu(null); importInput.current?.click(); }}>Import CSV, TSV, XLSX, or ODS as new sheet…</button>
         <button type="button" role="menuitem" onClick={() => { save.current(encodeStable()); flash("Saved"); setMenu(null); }}>Save now</button>
         <div className="doc-menu-sep" />
         <div className="doc-menu-label">Download</div>
@@ -2020,7 +2034,7 @@ export default function Sheets({
       <input
         ref={importInput}
         type="file"
-        accept=".csv,.tsv,.xlsx,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        accept=".csv,.tsv,.xlsx,.ods,text/csv,text/tab-separated-values,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet"
         hidden
         onChange={(e) => {
           const file = e.currentTarget.files?.[0];

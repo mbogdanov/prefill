@@ -51,6 +51,45 @@ export function openWorkbook(data: WorkbookData) {
   }
 }
 
+/** Insert parsed tabs as new sheets, deduplicating names. Returns the first added sheet index, or -1. */
+export function importTabsInPlace(model: Model, tabs: readonly Tab[], fallback = "Imported"): number {
+  let firstAdded = -1;
+  const added: number[] = [];
+  model.pauseEvaluation();
+  try {
+    for (const tab of tabs) {
+      const existing = model.getWorksheetsProperties().map((s) => s.name.toLowerCase());
+      const base = tab.name.replace(/[\\/\[\]:*?]/g, " ").trim().slice(0, 27) || fallback;
+      let name = base,
+        suffix = 2;
+      while (existing.includes(name.toLowerCase())) name = `${base.slice(0, 26)} (${suffix++})`;
+      const dest = existing.length;
+      model.newSheet();
+      added.push(dest);
+      if (firstAdded < 0) firstAdded = dest;
+      model.renameSheet(dest, name);
+      for (const [address, value] of Object.entries(tab.cells)) {
+        const [x, y] = position(address);
+        const literal = /^(?:0\d+|\d{16,})$/.test(value);
+        model.setUserInput(dest, y + 1, x + 1, literal ? "'" + value : value);
+      }
+    }
+  } catch (error) {
+    for (const index of added.reverse()) {
+      try {
+        model.deleteSheet(index);
+      } catch {
+        /* ignore rollback errors */
+      }
+    }
+    throw error;
+  } finally {
+    model.resumeEvaluation();
+  }
+  model.evaluate();
+  return firstAdded;
+}
+
 export async function importWorkbook(file?: File) {
   await initialize();
   let model: Model;
