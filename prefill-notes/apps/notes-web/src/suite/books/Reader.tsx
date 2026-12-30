@@ -1,4 +1,5 @@
 import { PdfCopy } from "./PdfCopy";
+import { copyText } from "./copy-feedback";
 import "./reader-polish.css";
 import { reattach } from "./anchors";
 import { transformGroup } from "./geometry";
@@ -105,6 +106,20 @@ export default function Reader({
   const [preview, scrub] = useState<number>();
   const [turnHint, hint] = useState<"left" | "right" | "">("");
   const hintTimer = useRef(0);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | 0>(0);
+  const [copyStatus, setCopyStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const copy = async (text: string) => {
+    const result = await copyText(text);
+    setCopyStatus(result);
+    if (copyTimer.current) clearTimeout(copyTimer.current);
+    copyTimer.current = setTimeout(() => setCopyStatus(null), 2500);
+  };
+  useEffect(
+    () => () => {
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+    },
+    [],
+  );
   const turnAnimation = useRef<Animation | null>(null);
   const turnFrame = useRef(0);
   useEffect(
@@ -1259,9 +1274,7 @@ export default function Reader({
                     {active.quote && (
                       <button
                         onClick={() =>
-                          void navigator.clipboard.writeText(
-                            active.quote + " — " + title(item, book) + ", " + source.labels[active.page],
-                          )
+                          void copy(active.quote + " — " + title(item, book) + ", " + source.labels[active.page])
                         }
                       >
                         Copy with citation
@@ -1337,9 +1350,7 @@ export default function Reader({
                       </label>
                     )}
                     <button
-                      onClick={() =>
-                        void navigator.clipboard.writeText(location.origin + "/books/read/" + file + "#" + active.id)
-                      }
+                      onClick={() => void copy(location.origin + "/books/read/" + file + "#" + active.id)}
                     >
                       Copy passage link
                     </button>
@@ -1356,6 +1367,11 @@ export default function Reader({
               </aside>
             )}
           </div>
+          {copyStatus && (
+            <div className="bk-line" role="status" aria-live="polite" data-copy-status={copyStatus.ok ? "copied" : "error"}>
+              {copyStatus.message}
+            </div>
+          )}
           {!!accumulated.length && !selected.length && (
             <div className="bk-line" role="status">
               Select more text on any page or chapter.<button onClick={() => add("Highlight")}>Highlight saved range</button>
@@ -1387,7 +1403,7 @@ export default function Reader({
               >
                 Extend selection
               </button>
-              <button onClick={() => void navigator.clipboard.writeText(selected.map((s) => s.quote).join(" "))}>Copy</button>
+              <button onClick={() => void copy(selected.map((s) => s.quote).join(" "))}>Copy</button>
               {swatches}
               <button onClick={clear}>Cancel</button>
             </div>
