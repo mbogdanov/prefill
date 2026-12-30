@@ -29,7 +29,16 @@ export function filterLibraryBooks(
       options.sort === "Title"
         ? title(a, getReading(a)).localeCompare(title(b, getReading(b)))
         : options.sort === "Author"
-          ? (getReading(a).author || "").localeCompare(getReading(b).author || "")
+          ? (() => {
+              const authorA = (getReading(a).author || "").trim();
+              const authorB = (getReading(b).author || "").trim();
+              if (authorA && !authorB) return -1;
+              if (!authorA && authorB) return 1;
+              return (
+                authorA.localeCompare(authorB) ||
+                title(a, getReading(a)).localeCompare(title(b, getReading(b)))
+              );
+            })()
           : options.sort === "Reading progress"
             ? progressOrder(
                 { title: title(a, getReading(a)), reading: getReading(a) },

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Item } from "../storage.ts";
-import { initial, type Reading } from "./model.ts";
+import { initial, title, type Reading } from "./model.ts";
 import {
   describeBookStatus,
   filterLibraryBooks,
@@ -114,6 +114,34 @@ test("clearing format filter preserves search text when no books match", () => {
   });
   assert.equal(query, "Rust");
   assert.deepEqual(afterClear.map((i) => i.id), ["1"]);
+});
+
+test("author sort places authored books first and breaks ties by title", () => {
+  const make = (id: string, title: string, author: string) =>
+    [
+      makeBookItem(id, `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.pdf`, "application/pdf"),
+      { ...initial("drive/" + id), title, author },
+    ] as const;
+  const rows = [
+    make("1", "Zebra", "  "),
+    make("2", "Beta", "Ada"),
+    make("3", "No Meta", ""),
+    make("4", "Alpha", "Ada"),
+    make("5", "Gamma", " Clara "),
+  ];
+  const members = rows.map(([i]) => i);
+  const readings = new Map<string, Reading>(rows.map(([i, r]) => [i.id, r]));
+  const getReading = (i: Item) => readings.get(i.id)!;
+  const sorted = filterLibraryBooks(members, getReading, {
+    query: "",
+    view: { kind: "builtin", name: "Library" },
+    bookFormat: "",
+    sort: "Author",
+  });
+  assert.deepEqual(
+    sorted.map((i) => title(i, getReading(i))),
+    ["Alpha", "Beta", "Gamma", "No Meta", "Zebra"],
+  );
 });
 
 test("describeBookStatus reflects downloaded state while keeping progress and Finished labels", () => {
