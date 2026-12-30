@@ -2,7 +2,7 @@ import { entryText } from "../journal/entries";
 import { fileKind, fileUrl } from "../journal/files";
 import type { FileRec } from "../journal/types";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { matches, pageDate, parseDay, searchTerms, snippet } from "../journal/look";
+import { CLEARED_SEARCH_FILTERS, hasSearchFilters, matches, pageDate, parseDay, searchTerms, snippet } from "../journal/look";
 import type { Journals } from "../journal/store";
 import type { Entry, Page } from "../journal/types";
 import { Kbd } from "../ui";
@@ -86,6 +86,15 @@ export function Search({
     setActive(0);
     setLimit(PAGE_SIZE);
     if (list.current) list.current.scrollTop = 0;
+  };
+  const filtersActive = hasSearchFilters({ from, to, series, kind });
+  const resetFilters = () => {
+    setFrom(CLEARED_SEARCH_FILTERS.from);
+    setTo(CLEARED_SEARCH_FILTERS.to);
+    setSeries(CLEARED_SEARCH_FILTERS.series);
+    setKind(CLEARED_SEARCH_FILTERS.kind);
+    resetResults();
+    input.current?.focus();
   };
 
   type Row = { key: string; run: () => void; view: React.ReactNode };
@@ -271,6 +280,11 @@ export function Search({
           <p id={dateErrorId} role="alert" className="border-l-2 border-ink pl-2 text-[13px]">
             Choose a start date on or before the end date.
           </p>
+        )}
+        {filtersActive && (
+          <button type="button" className="action" onClick={resetFilters}>
+            Reset filters
+          </button>
         )}
       </div>
       {!invalidRange && !rows.length && <p className="p-4 text-sm text-muted">No entries match these filters.</p>}

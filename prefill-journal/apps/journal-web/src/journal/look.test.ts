@@ -54,7 +54,7 @@ test("page days put today last only when it can be written", async () => {
   assert.equal(promptFor("2026-12-11"), promptFor("2026-12-11"));
 });
 
-import { currentRun, firstLine, longestRun, matches, monthGrid, onThisDay, parseDay, searchTerms, snippet } from "./look.ts";
+import { CLEARED_SEARCH_FILTERS, currentRun, firstLine, hasSearchFilters, longestRun, matches, monthGrid, onThisDay, parseDay, searchTerms, snippet } from "./look.ts";
 
 test("month grid starts on Monday and shows six weeks", () => {
   const g = monthGrid(new Date(2026, 11, 1));
@@ -209,4 +209,13 @@ test("year grid announces today with aria-current=date and preserves written sta
     ariaLabel: `${pageDate("2026-12-27")}, written, mood calm`,
     ariaCurrent: undefined,
   });
+});
+
+test("reset filters clears dates, journal and kind but not search words", () => {
+  assert.equal(hasSearchFilters(CLEARED_SEARCH_FILTERS), false);
+  assert.equal(hasSearchFilters({ ...CLEARED_SEARCH_FILTERS, from: "2026-12-01" }), true);
+  assert.equal(hasSearchFilters({ ...CLEARED_SEARCH_FILTERS, to: "2026-12-31" }), true);
+  assert.equal(hasSearchFilters({ ...CLEARED_SEARCH_FILTERS, series: "journal-1" }), true);
+  assert.equal(hasSearchFilters({ ...CLEARED_SEARCH_FILTERS, kind: "Starred" }), true);
+  assert.deepEqual(CLEARED_SEARCH_FILTERS, { from: "", to: "", series: "all", kind: "Recent" });
 });

@@ -283,3 +283,15 @@ export function yearDayA11y(
   const ariaLabel = `${pageDate(day)}${written ? ", written" : ""}${moodLabel ? `, mood ${moodLabel.toLowerCase()}` : ""}${isToday ? ", today" : ""}`;
   return { ariaLabel, ariaCurrent: isToday ? "date" : undefined };
 }
+
+// ── search filters
+
+export type SearchFilterState = { from: string; to: string; series: string; kind: string };
+
+/** The filters Reset filters clears: dates, journal and entry kind. Search words stay. */
+export const CLEARED_SEARCH_FILTERS: SearchFilterState = { from: "", to: "", series: "all", kind: "Recent" };
+
+/** True when a filter that Reset filters clears is set. */
+export function hasSearchFilters(f: SearchFilterState): boolean {
+  return Boolean(f.from || f.to || f.series !== "all" || f.kind !== "Recent");
+}
