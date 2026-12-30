@@ -986,7 +986,7 @@ export default function Reader({
                           : null}
                     {hits.map((h) => (
                       <button
-                        key={h.page}
+                        key={`${h.page}:${h.segment.start}`}
                         onClick={() => {
                           highlight({
                             id: "find",
