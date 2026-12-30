@@ -80,22 +80,32 @@ impl CliArgs {
                 continue;
             }
             first = false;
-            match arg.as_str() {
-                "--connect" => parsed.connect_url = Some(next_value(&mut iter, "--connect")?),
-                "--token" => parsed.runner_token = Some(next_value(&mut iter, "--token")?),
-                "--thread-id" => parsed.thread_id = Some(next_value(&mut iter, "--thread-id")?),
-                "--workspace" => parsed.workspace = Some(next_value(&mut iter, "--workspace")?),
-                "--prompt" | "-p" => parsed.prompt = Some(next_value(&mut iter, "--prompt")?),
-                "--json" => parsed.json = true,
-                "--provider" => parsed.provider = Some(next_value(&mut iter, "--provider")?),
-                "--model" => parsed.model = Some(next_value(&mut iter, "--model")?),
-                "--base-url" => parsed.base_url = Some(next_value(&mut iter, "--base-url")?),
+            // Split `--flag=value` once on the first `=` so inline values work
+            // for every value-taking long flag, while still allowing `=` in the
+            // value itself (for example `--base-url=https://example.com?a=1`).
+            let (flag, inline) = match arg.strip_prefix("--").and_then(|_| arg.split_once('=')) {
+                Some((flag, value)) => (flag.to_string(), Some(value)),
+                None => (arg.clone(), None),
+            };
+            match flag.as_str() {
+                "--connect" => parsed.connect_url = Some(take_value(&mut iter, "--connect", inline)?),
+                "--token" => parsed.runner_token = Some(take_value(&mut iter, "--token", inline)?),
+                "--thread-id" => parsed.thread_id = Some(take_value(&mut iter, "--thread-id", inline)?),
+                "--workspace" => parsed.workspace = Some(take_value(&mut iter, "--workspace", inline)?),
+                "--prompt" | "-p" => parsed.prompt = Some(take_value(&mut iter, "--prompt", inline)?),
+                "--json" => {
+                    reject_inline_value("--json", inline)?;
+                    parsed.json = true;
+                }
+                "--provider" => parsed.provider = Some(take_value(&mut iter, "--provider", inline)?),
+                "--model" => parsed.model = Some(take_value(&mut iter, "--model", inline)?),
+                "--base-url" => parsed.base_url = Some(take_value(&mut iter, "--base-url", inline)?),
                 "--reasoning" => {
-                    let raw = next_value(&mut iter, "--reasoning")?;
+                    let raw = take_value(&mut iter, "--reasoning", inline)?;
                     parsed.reasoning = ReasoningEffort::parse(&raw)?;
                 }
                 "--max-turns" => {
-                    let raw = next_value(&mut iter, "--max-turns")?;
+                    let raw = take_value(&mut iter, "--max-turns", inline)?;
                     let turns = raw.parse::<usize>().ok().filter(|&n| n > 0).ok_or_else(|| {
                         RuyError::InvalidArg(format!(
                             "invalid --max-turns value '{raw}': expected a positive whole number (for example, --max-turns 5)"
@@ -103,18 +113,33 @@ impl CliArgs {
                     })?;
                     parsed.max_turns = turns;
                 }
-                "--session" => parsed.session = Some(next_value(&mut iter, "--session")?),
-                "--continue" | "-c" => parsed.continue_session = true,
-                "--resume" | "-r" => parsed.resume = Some(next_value(&mut iter, "--resume")?),
-                "--image" | "-i" => parsed.images.push(next_value(&mut iter, "--image")?),
-                "--permission-mode" | "--mode" => {
-                    parsed.permission_mode = Some(next_value(&mut iter, "--permission-mode")?)
+                "--session" => parsed.session = Some(take_value(&mut iter, "--session", inline)?),
+                "--continue" | "-c" => {
+                    reject_inline_value("--continue", inline)?;
+                    parsed.continue_session = true;
                 }
-                "--sandbox" => parsed.sandbox = true,
-                "--no-instructions" => parsed.no_instructions = true,
-                "--version" | "-V" => parsed.version = true,
-                "--help" | "-h" => parsed.help = true,
-                other => return Err(RuyError::InvalidArg(other.to_string())),
+                "--resume" | "-r" => parsed.resume = Some(take_value(&mut iter, "--resume", inline)?),
+                "--image" | "-i" => parsed.images.push(take_value(&mut iter, "--image", inline)?),
+                "--permission-mode" | "--mode" => {
+                    parsed.permission_mode = Some(take_value(&mut iter, "--permission-mode", inline)?)
+                }
+                "--sandbox" => {
+                    reject_inline_value("--sandbox", inline)?;
+                    parsed.sandbox = true;
+                }
+                "--no-instructions" => {
+                    reject_inline_value("--no-instructions", inline)?;
+                    parsed.no_instructions = true;
+                }
+                "--version" | "-V" => {
+                    reject_inline_value("--version", inline)?;
+                    parsed.version = true;
+                }
+                "--help" | "-h" => {
+                    reject_inline_value("--help", inline)?;
+                    parsed.help = true;
+                }
+                _ => return Err(RuyError::InvalidArg(arg)),
             }
         }
 
@@ -149,6 +174,29 @@ Options:
 fn next_value(iter: &mut impl Iterator<Item = String>, flag: &str) -> Result<String, RuyError> {
     iter.next()
         .ok_or_else(|| RuyError::InvalidArg(format!("missing value for {flag}")))
+}
+
+fn take_value(
+    iter: &mut impl Iterator<Item = String>,
+    flag: &str,
+    inline: Option<&str>,
+) -> Result<String, RuyError> {
+    match inline {
+        Some("") => Err(RuyError::InvalidArg(format!(
+            "invalid value for {flag}: expected a value after '=' (for example, {flag} <value>)"
+        ))),
+        Some(value) => Ok(value.to_string()),
+        None => next_value(iter, flag),
+    }
+}
+
+fn reject_inline_value(flag: &str, inline: Option<&str>) -> Result<(), RuyError> {
+    match inline {
+        Some(value) => Err(RuyError::InvalidArg(format!(
+            "invalid value '{value}' for boolean flag {flag}: {flag} does not take a value"
+        ))),
+        None => Ok(()),
+    }
 }
 
 #[cfg(test)]
@@ -233,5 +281,63 @@ mod tests {
     fn accepts_minimum_valid_max_turns() {
         let args = CliArgs::parse_from(["--max-turns", "1"]).unwrap();
         assert_eq!(args.max_turns, 1);
+    }
+
+    #[test]
+    fn parses_inline_flag_values() {
+        let args = CliArgs::parse_from([
+            "--model=claude-sonnet-4-6",
+            "--max-turns=5",
+            "--mode=plan",
+            "--reasoning=high",
+            "--prompt=fix the bug",
+            "--json",
+        ])
+        .unwrap();
+
+        assert_eq!(args.model.as_deref(), Some("claude-sonnet-4-6"));
+        assert_eq!(args.max_turns, 5);
+        assert_eq!(args.permission_mode.as_deref(), Some("plan"));
+        assert_eq!(args.reasoning, ReasoningEffort::High);
+        assert_eq!(args.prompt.as_deref(), Some("fix the bug"));
+        assert!(args.json);
+    }
+
+    #[test]
+    fn preserves_equals_signs_inside_inline_values() {
+        let args = CliArgs::parse_from([
+            "--base-url=https://example.com?a=1",
+            "--prompt=a=b",
+        ])
+        .unwrap();
+
+        assert_eq!(args.base_url.as_deref(), Some("https://example.com?a=1"));
+        assert_eq!(args.prompt.as_deref(), Some("a=b"));
+    }
+
+    #[test]
+    fn preserves_inline_validation_errors() {
+        let err = CliArgs::parse_from(["--max-turns=0"])
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("--max-turns"), "{err}");
+        assert!(err.contains("positive whole number"), "{err}");
+    }
+
+    #[test]
+    fn rejects_inline_values_on_boolean_flags_and_empty_values() {
+        let err = CliArgs::parse_from(["--json=foo"]).unwrap_err().to_string();
+        assert!(err.contains("--json"), "{err}");
+        assert!(err.contains("does not take a value"), "{err}");
+
+        let err = CliArgs::parse_from(["--sandbox=true"]).unwrap_err().to_string();
+        assert!(err.contains("--sandbox"), "{err}");
+
+        let err = CliArgs::parse_from(["--model="]).unwrap_err().to_string();
+        assert!(err.contains("--model"), "{err}");
+        assert!(err.contains("expected a value"), "{err}");
+
+        let err = CliArgs::parse_from(["--json="]).unwrap_err().to_string();
+        assert!(err.contains("--json"), "{err}");
     }
 }
