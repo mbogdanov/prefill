@@ -4,6 +4,7 @@ import {api} from "../api";
 import {vault} from "../crypto/client";
 import { useEffect, useRef, useState } from "react";
 import { cleanTag } from "./quick";
+import { copyTaskTitle, taskCopyText } from "./copy-title";
 import { dueLabel, durationLabel, timeLabel } from "./dates";
 import { parseEstimate } from "./sentence";
 import { Back, Close, Down, Menu, Plus, Swatch, Tick, Up } from "./pixels";
@@ -108,6 +109,8 @@ export function Detail({
   const [newTag, setNewTag] = useState("");
   const [newSub, setNewSub] = useState("");
   const [menu, setMenu] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<string | null>(null);
+  const copyTimer = useRef(0);
   const [celebrate, setCelebrate] = useState(0);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLSelectElement>(null);
@@ -115,6 +118,15 @@ export function Detail({
   const estRef = useRef<HTMLInputElement>(null);
   const [est, setEst] = useState<string | null>(null);
   const subRefs = useRef(new Map<string, HTMLInputElement>());
+
+  useEffect(() => () => clearTimeout(copyTimer.current), []);
+
+  const copyTitle = async () => {
+    const result = await copyTaskTitle(t.title);
+    setCopyStatus(result.ok ? "Title copied" : "Could not copy the title");
+    clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopyStatus(null), 2000);
+  };
 
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState<string[]>([]);
@@ -254,6 +266,15 @@ export function Detail({
           </button>
           {menu && (
             <div role="menu" className="absolute right-0 top-full z-10 w-44 border border-ink bg-card py-1 shadow-[3px_3px_0_var(--color-ink)]" onMouseLeave={() => setMenu(false)}>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!taskCopyText(t.title)}
+                className="block w-full px-3 py-2 text-left text-[14px] hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+                onClick={() => (setMenu(false), void copyTitle())}
+              >
+                Copy title
+              </button>
               <button type="button" role="menuitem" className="block w-full px-3 py-2 text-left text-[14px] hover:bg-paper" onClick={() => (setMenu(false), onDuplicate())}>
                 Duplicate
               </button>
@@ -269,6 +290,11 @@ export function Detail({
           </button>
         )}
       </div>
+      {copyStatus && (
+        <p role="status" aria-live="polite" className="border-b border-hair px-4 py-1.5 font-mono text-[11.5px] text-muted">
+          {copyStatus}
+        </p>
+      )}
 
       <div className="flex items-start gap-2 px-4 pb-3 pt-4 max-md:pl-2">
         <span className="relative mt-0.5 flex flex-none items-center justify-center">
