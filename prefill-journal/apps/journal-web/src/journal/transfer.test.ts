@@ -134,3 +134,32 @@ test("recognize an unacknowledged save without treating divergent edits as local
   assert.ok(!matchesSave({ ...old, starred: true }, current, attempts));
   assert.ok(!matchesSave(page({ body: "Other" }), current, attempts));
 });
+
+test("a day's Markdown includes its mood when one is set", () => {
+  const builtIn = pageMarkdown([page({ mood: "calm", body: "First frost." })], new Map());
+  assert.equal(builtIn, "# Friday 11 December 2026\n\n*Mood: Calm*\n\nFirst frost.\n");
+
+  const custom = pageMarkdown(
+    [page({ mood: "m-123", body: "A custom mood." })],
+    new Map(),
+    [{ id: "m-123", label: "Hopeful", color: "#ff0" }],
+  );
+  assert.equal(custom, "# Friday 11 December 2026\n\n*Mood: Hopeful*\n\nA custom mood.\n");
+
+  const none = pageMarkdown([page({ body: "No mood today." })], new Map());
+  assert.equal(none, "# Friday 11 December 2026\n\nNo mood today.\n");
+
+  const unknown = pageMarkdown([page({ mood: "m-unknown" })], new Map());
+  assert.equal(unknown, "# Friday 11 December 2026\n\n*Mood: m-unknown*\n");
+});
+
+test("each additional copy keeps its own mood", () => {
+  const md = pageMarkdown(
+    [page({ body: "Morning", mood: "bright" }), page({ body: "Evening", mood: "tired" })],
+    new Map(),
+  );
+  assert.equal(
+    md,
+    "# Friday 11 December 2026\n\n*Mood: Bright*\n\nMorning\n\n---\n\n*Additional copy*\n\n*Mood: Tired*\n\nEvening\n",
+  );
+});

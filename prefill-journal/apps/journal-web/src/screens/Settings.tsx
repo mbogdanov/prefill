@@ -269,7 +269,7 @@ export function ExportAll({ store, journal, day: onlyDay }: { store: Journals; j
               if (f) recs.set(x.file, f.data);
             }
           const date = new Date(pages[0].updated);
-          text(`${folder}/${day}.md`, pageMarkdown(pages, recs), date);
+          text(`${folder}/${day}.md`, pageMarkdown(pages, recs, store.settings.customMoods), date);
           let n = 0;
           for (const p of pages)
             for (const x of p.prints ?? []) {

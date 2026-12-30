@@ -1,7 +1,8 @@
 import { hasPageContent } from "./copies.ts";
 /** Export to Markdown and files, and import from dated text files. Pure, so it can be tested. */
 import { inks, strokePath } from "./media.ts";
-import type { FileRec, Page, Stroke } from "./types";
+import { MOODS } from "./types.ts";
+import type { CustomMood, FileRec, Page, Stroke } from "./types";
 
 // ── Markdown
 
@@ -42,17 +43,28 @@ export function printFileName(day: string, n: number, rec: FileRec): string {
   return `files/${day}-${n}-${base}.${ext}`;
 }
 
+/** A readable label for a mood id: built-in first, then the person's own moods. */
+function moodLabel(id: string, customMoods: readonly CustomMood[]): string {
+  const builtIn = MOODS.find((m) => m.id === id);
+  if (builtIn) return builtIn.label;
+  const custom = customMoods.find((m) => m.id === id);
+  return custom ? custom.label : id;
+}
+
 /**
- * One day as Markdown: a dated heading, what was written, then its prints as links to the
- * files saved beside it, and a drawing if there is one. Extra copies of the day follow a rule.
+ * One day as Markdown: a dated heading, its mood when set, what was written, then its prints as
+ * links to the files saved beside it, and a drawing if there is one. Extra copies of the day
+ * follow a rule.
  */
-export function pageMarkdown(pages: Page[], files: Map<string, FileRec>): string {
+export function pageMarkdown(pages: Page[], files: Map<string, FileRec>, customMoods: readonly CustomMood[] = []): string {
+  // The mood is resolved per page against the built-in and custom moods.
   const day = pages[0].day;
   const parts = [`# ${longDate(day)}`];
   let n = 0;
   pages.forEach((page, i) => {
     if (i && !hasPageContent(page)) return;
     if (i) parts.push("---", "*Additional copy*");
+    if (page.mood) parts.push(`*Mood: ${moodLabel(page.mood, customMoods)}*`);
     if (page.body.trim()) parts.push(page.body.trim());
     for (const p of page.prints ?? []) {
       const rec = files.get(p.file);
