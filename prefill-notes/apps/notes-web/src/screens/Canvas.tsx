@@ -138,7 +138,7 @@ type Props = {
   page: Entry<Page>;
   onChange: (patch: Partial<Pick<Page, "title" | "body">>) => void;
   images: Map<string, Entry<Picture>>;
-  exportDrawing: (doc: Doc, save: (svg: string) => void) => void;
+  exportDrawing: (doc: Doc, save: (svg: string) => void, selection?: string[]) => void;
   /** Store a picture; null when it couldn't be. */
   saveImage: (dataUrl: string) => Promise<string | null>;
   files: Map<string, Entry<FileRec>>;
@@ -462,11 +462,12 @@ export function Canvas({ page, onChange, images, saveImage, exportDrawing, files
   }
 
   const imageUrl = (blob: string) => images.get(blob)?.data.data;
-  function exportAs(kind: "png" | "svg") {
-    exportDrawing(doc, (svg) => void saveDrawing(kind, svg));
+  function exportAs(kind: "png" | "svg", selection = false) {
+    if (selection && !sel.length) return;
+    exportDrawing(doc, (svg) => void saveDrawing(kind, svg, selection), selection ? sel : undefined);
   }
-  async function saveDrawing(kind: "png" | "svg", svg: string) {
-    const base = fileName(page.data.title || "drawing");
+  async function saveDrawing(kind: "png" | "svg", svg: string, selection = false) {
+    const base = fileName(page.data.title || "drawing") + (selection ? "-selection" : "");
     if (kind === "svg") return download(`${base}.svg`, svg, "image/svg+xml");
     const blob = await toPng(svg).catch(() => null);
     if (!blob) return setNotice("Couldn't make a PNG of this drawing.");
@@ -1432,6 +1433,13 @@ export function Canvas({ page, onChange, images, saveImage, exportDrawing, files
             onClick={() => {
               const r = root.current!.getBoundingClientRect();
               cm.at(r.left + 12, r.bottom - 120, [
+                ...(sel.length
+                  ? [
+                      { label: "Export selection as PNG", icon: "image" as IconName, onSelect: () => void exportAs("png", true) },
+                      { label: "Export selection as SVG", icon: "download" as IconName, onSelect: () => void exportAs("svg", true) },
+                      "sep" as const,
+                    ]
+                  : []),
                 { label: "Export as PNG", icon: "image", onSelect: () => void exportAs("png") },
                 { label: "Export as SVG", icon: "download", onSelect: () => void exportAs("svg") },
               ]);

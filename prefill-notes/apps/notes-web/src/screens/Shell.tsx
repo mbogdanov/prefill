@@ -12,7 +12,7 @@ import { MAX_IMPORT_BYTES, isImportable, parseImport } from "../notes/importer";
 import { exportOf, isCanvas, isPdfPage, wordsIn } from "../notes/page";
 import { fileBytes, isPdf } from "../notes/files";
 import { drawingToText, textToDrawing } from "../notes/convert";
-import { exportSvg, parse, type Doc } from "../notes/draw";
+import { exportSelectionSvg, exportSvg, parse, type Doc } from "../notes/draw";
 import { childFolders, childPages, pathOf } from "../notes/tree";
 import type { Entry, Page } from "../notes/types";
 import { activePage, leaves, focusedLeaf, initialWorkspace, parseWorkspace, reduce } from "../notes/workspace";
@@ -258,15 +258,19 @@ export function Shell({
   }
 
   const [fileSave, setFileSave] = useState<{ busy: boolean; note: string; retry?: () => void } | null>(null);
-  async function exportDrawing(doc: Doc, save: (svg: string) => void) {
+  async function exportDrawing(doc: Doc, save: (svg: string) => void, selection?: string[]) {
     if (fileSave?.busy) return;
     setFileSave({ busy: true, note: "Preparing drawing…" });
-    const result = await exportSvg(doc, notes.readPicture);
+    const result = selection?.length ? await exportSelectionSvg(doc, selection, notes.readPicture) : await exportSvg(doc, notes.readPicture);
+    if (!result) {
+      setFileSave(null);
+      return;
+    }
     if ("missing" in result) {
       setFileSave({
         busy: false,
         note: `Couldn't load ${result.missing} ${result.missing === 1 ? "picture" : "pictures"}. Drawing not exported.`,
-        retry: () => void exportDrawing(doc, save),
+        retry: () => void exportDrawing(doc, save, selection),
       });
       return;
     }

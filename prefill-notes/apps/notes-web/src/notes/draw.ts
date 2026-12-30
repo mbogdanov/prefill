@@ -546,8 +546,8 @@ export async function exportSvg(d: Doc, read: (id: string) => Promise<string | u
 }
 
 /** `images` turns an image record id into its data URL. */
-export function toSvg(d: Doc, pad = 24, images: (blob: string) => string | undefined = () => undefined): string {
-  const b = contentBounds(d) ?? { x: 0, y: 0, w: 100, h: 60 };
+export function toSvg(d: Doc, pad = 24, images: (blob: string) => string | undefined = () => undefined, bounds?: Rect | null, context: Doc = d): string {
+  const b = bounds ?? contentBounds(d) ?? { x: 0, y: 0, w: 100, h: 60 };
   const X = b.x - pad, Y = b.y - pad, W = b.w + pad * 2, H = b.h + pad * 2;
   const f = 'font-family="system-ui, sans-serif"';
   const parts: string[] = [];
@@ -585,7 +585,7 @@ export function toSvg(d: Doc, pad = 24, images: (blob: string) => string | undef
       for (let i = 0; i + 1 < e.pts.length; i += 2) p.push({ x: e.pts[i], y: e.pts[i + 1] });
       parts.push(`<path d="${smoothPath(p)}" fill="none" stroke="${e.color ?? "#000"}" stroke-width="${(e.weight ?? 2) * 1.25}" stroke-linejoin="round" stroke-linecap="round"/>`);
     } else if (e.t === "arrow") {
-      const pts = arrowPath(d, e);
+      const pts = arrowPath(context, e);
       const ink = e.color ?? "#000", w = e.weight ?? 2;
       parts.push(`<path d="${roundedPath(pts)}" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${e.dashed ? ' stroke-dasharray="7 6"' : ""}/>`);
       if (e.head && pts.length > 1) parts.push(`<path d="${arrowHead(pts, w)}" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`);
@@ -603,4 +603,49 @@ export function toSvg(d: Doc, pad = 24, images: (blob: string) => string | undef
     }
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${X} ${Y} ${W} ${H}" width="${W}" height="${H}"><rect x="${X}" y="${Y}" width="${W}" height="${H}" fill="#fff"/>${parts.join("")}</svg>`;
+}
+
+/** The ids to export for a selection: the selection plus any grouped elements in it. */
+export function selectionIds(d: Doc, ids: Iterable<string>): string[] {
+  return withGroups(d, ids);
+}
+
+/** A standalone SVG of only the selected elements, cropped to them with padding. Null when nothing is selected. */
+export function selectionSvg(
+  d: Doc,
+  ids: Iterable<string>,
+  pad = 24,
+  images: (blob: string) => string | undefined = () => undefined,
+  measure: Measure = estimate,
+): string | null {
+  const want = selectionIds(d, ids);
+  if (!want.length) return null;
+  const set = new Set(want);
+  const bounds = contentBounds(d, want, measure);
+  if (!bounds) return null;
+  const subset: Doc = { v: 1, els: d.els.filter((e) => set.has(e.id)) };
+  // Glued arrows still find their endpoints in the full drawing, but only the selection is drawn.
+  return toSvg(subset, pad, images, bounds, d);
+}
+
+/** Like exportSvg, but only for the selected elements. Null when nothing is selected. */
+export async function exportSelectionSvg(
+  d: Doc,
+  ids: Iterable<string>,
+  read: (id: string) => Promise<string | undefined>,
+  pad = 24,
+  measure: Measure = estimate,
+): Promise<{ svg: string } | { missing: number } | null> {
+  const want = selectionIds(d, ids);
+  if (!want.length) return null;
+  const set = new Set(want);
+  const blobs = new Set(d.els.flatMap((e) => set.has(e.id) && e.t === "image" ? [e.blob] : []));
+  const pictures = new Map<string, string>();
+  await Promise.all(Array.from(blobs, async (id) => {
+    const url = await read(id);
+    if (url?.startsWith("data:image/")) pictures.set(id, url);
+  }));
+  if (pictures.size !== blobs.size) return { missing: blobs.size - pictures.size };
+  const svg = selectionSvg(d, want, pad, (id) => pictures.get(id), measure);
+  return svg ? { svg } : null;
 }

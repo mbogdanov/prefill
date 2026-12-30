@@ -34,7 +34,7 @@ export type GroupCtx = {
   /** Files dropped on an empty pane or a PDF: PDFs and text files become pages. */
   onImportFiles: (files: File[]) => void;
   images: Map<string, Entry<Picture>>;
-  exportDrawing: (doc: Doc, save: (svg: string) => void) => void;
+  exportDrawing: (doc: Doc, save: (svg: string) => void, selection?: string[]) => void;
   saveImage: (dataUrl: string) => Promise<string | null>;
   files: Map<string, Entry<FileRec>>;
   saveFile: (f: File) => Promise<string | null>;

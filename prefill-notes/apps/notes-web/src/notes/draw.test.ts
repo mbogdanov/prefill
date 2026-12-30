@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   add, align, anchor, arrowPath, contentBounds, duplicate, emptyDoc, fitView, glue, hit, move, nearestSide, parse, remove, reorder, route, serialize,
-  simplify, distribute, roundedPath, smoothPath, arrowHead, wrap, group, restyle, ungroup, withGroups, textOf, toSvg, exportSvg, type Pic, update, within, zoomAt, type Arrow, type Box, type Doc,
+  simplify, distribute, roundedPath, smoothPath, arrowHead, wrap, group, restyle, ungroup, withGroups, textOf, toSvg, exportSvg, selectionSvg, exportSelectionSvg, type Pic, update, within, zoomAt, type Arrow, type Box, type Doc,
 } from "./draw.ts";
 
 const box = (id: string, x: number, y: number, w = 160, h = 72): Box => ({ t: "box", id, x, y, w, h, title: id, sub: "", style: "plain" });
@@ -227,4 +227,46 @@ test("drawing export refuses an incomplete SVG and can retry a failed picture", 
 test("drawing export without pictures does not read any records", async () => {
   const d = doc(box("a", 0, 0));
   assert.deepEqual(await exportSvg(d, async () => assert.fail("unexpected read")), { svg: toSvg(d) });
+});
+
+
+test("selection export draws only the selected shapes and crops to them", () => {
+  const label: Label = { t: "text", id: "l", x: 300, y: 300, text: "note", size: 2, bold: false };
+  const d = doc(box("a", 0, 0, 100, 80), box("b", 500, 400, 100, 80), label, arrow("r", { x: 0, y: 0, to: "a", side: "right" }, { x: 0, y: 0, to: "b", side: "left" }));
+  const svg = selectionSvg(d, ["a", "l"]);
+  assert.ok(svg);
+  const b = contentBounds(d, ["a", "l"])!;
+  assert.ok(svg.includes(`viewBox="-24 -24 ${b.w + 48} ${b.h + 48}"`)); // bounds of a + label plus 24 padding
+  assert.match(svg, />a</);
+  assert.match(svg, />note</);
+  assert.doesNotMatch(svg, />b</); // unrelated box left out
+  assert.doesNotMatch(svg, /<path d="M160/); // unselected arrow left out
+  assert.equal(selectionSvg(d, []), null);
+  // grouped neighbours come along, nothing else does
+  const groupedDoc = group(doc(box("a", 0, 0), box("g", 200, 0), box("z", 800, 0)), ["a", "g"], "grp");
+  const one = selectionSvg(groupedDoc, ["a"]);
+  assert.ok(one);
+  assert.match(one, />a</);
+  assert.match(one, />g</);
+  assert.doesNotMatch(one, />z</);
+});
+
+test("selection export keeps the selected arrow glued to its boxes when both ends are included", () => {
+  const d = doc(box("a", 0, 0, 100, 80), box("b", 300, 0, 100, 80), arrow("r", { x: 0, y: 0, to: "a", side: "right" }, { x: 0, y: 0, to: "b", side: "left" }));
+  const svg = selectionSvg(d, ["a", "b", "r"]);
+  assert.ok(svg);
+  assert.match(svg, /<path d="M100 40/); // arrow runs from a's right side to b's left side
+  assert.match(svg, /viewBox="-24 -24 448 128"/);
+});
+
+test("selection picture export reads only the selected pictures", async () => {
+  const d = doc(photo("a", "pic"), photo("b", "other"), box("c", 100, 0));
+  const url = "data:image/png;base64,AAAA";
+  const reads: string[] = [];
+  const out = await exportSelectionSvg(d, ["a"], async (id) => { reads.push(id); return url; });
+  assert.deepEqual(reads, ["pic"]);
+  assert.ok(out && "svg" in out);
+  assert.match(out.svg, /href="data:image\/png;base64,AAAA"/);
+  assert.deepEqual(await exportSelectionSvg(d, ["b"], async () => undefined), { missing: 1 });
+  assert.equal(await exportSelectionSvg(d, [], async () => assert.fail("unexpected read")), null);
 });
