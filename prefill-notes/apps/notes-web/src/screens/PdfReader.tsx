@@ -2,6 +2,7 @@ import * as pdfjs from "pdfjs-dist";
 import "pdfjs-dist/web/pdf_viewer.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fileBytes, parsePdf, serializePdf, type PdfMark } from "../notes/files";
+import { bookmarkFor, bookmarkPages, toggleBookmark } from "../notes/pdf-navigation";
 import type { Entry, FileRec, Page } from "../notes/types";
 import { PdfPageNumber } from "./PdfPageNumber";
 
@@ -137,6 +138,15 @@ export function PdfReader({ page, files, onChange }: { page: Entry<Page>; files:
           <PdfPageNumber current={current} numPages={pdf.numPages} go={go} />
           / {pdf.numPages}
         </label>
+        <button
+          type="button"
+          aria-pressed={!!bookmarkFor(doc.marks, current - 1)}
+          title={bookmarkFor(doc.marks, current - 1) ? "Remove bookmark from this page" : "Bookmark this page"}
+          onClick={() => onChange({ body: serializePdf({ ...bodyRef.current, marks: toggleBookmark(bodyRef.current.marks, current - 1, id()) }) })}
+          className={`border px-2 py-1 font-medium ${bookmarkFor(doc.marks, current - 1) ? "border-ink bg-ink text-paper" : "border-hair hover:border-ink"}`}
+        >
+          {bookmarkFor(doc.marks, current - 1) ? "Bookmarked" : "Bookmark"}
+        </button>
         <div className="flex items-center gap-1 font-mono text-[12px]">
           <button type="button" aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.1).toFixed(2)))} className="border border-hair px-2 py-0.5 hover:border-ink">
             −
@@ -179,12 +189,37 @@ function Swatches({ label, colors, value, onPick }: { label: string; colors: str
 }
 
 function MarksPanel({ marks, go }: { marks: Marks; go: (n: number) => void }) {
-  const list = marks.all.filter((m) => m.t !== "ink").sort((a, b) => a.page - b.page);
+  const list = marks.all.filter((m) => m.t !== "ink" && m.t !== "bookmark").sort((a, b) => a.page - b.page);
+  const bookmarks = bookmarkPages(marks.all);
   const inks = marks.all.filter((m) => m.t === "ink").length;
   return (
     <aside aria-label="Marks" className="max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-10 max-md:max-w-[88%] w-[280px] shrink-0 overflow-y-auto border-l border-hair bg-paper p-3">
       <h2 className="m-0 mb-2 text-[13px] font-semibold">Highlights and notes</h2>
-      {list.length === 0 && <p className="m-0 text-[13px] text-muted">Nothing yet. Pick Highlight and select some text, or Note and click the page.</p>}
+      {bookmarks.length > 0 && (
+        <div className="mb-3">
+          <h3 className="m-0 mb-1 text-[12px] font-semibold">Bookmarks</h3>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            {bookmarks.map((page) => (
+              <li key={page} className="flex items-center justify-between gap-2 text-[13px]">
+                <button type="button" onClick={() => go(page + 1)} className="font-mono text-[12px] text-muted hover:text-ink">
+                  Page {page + 1}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const bm = bookmarkFor(marks.all, page);
+                    if (bm) marks.remove(bm.id);
+                  }}
+                  className="text-[12px] text-muted underline hover:text-ink"
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {list.length === 0 && bookmarks.length === 0 && <p className="m-0 text-[13px] text-muted">Nothing yet. Pick Highlight and select some text, or Note and click the page.</p>}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {list.map((m) => (
           <li key={m.id} className="border border-hair p-2 text-[13px]">

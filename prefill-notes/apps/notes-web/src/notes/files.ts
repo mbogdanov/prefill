@@ -126,7 +126,8 @@ export async function uploadFile(id: string, f: File, onProgress?: (fraction: nu
 export type PdfMark =
   | { id: string; t: "hl"; page: number; color: string; /** [x, y, w, h] as fractions of the page */ rects: [number, number, number, number][]; text?: string }
   | { id: string; t: "ink"; page: number; color: string; w: number; pts: [number, number][] }
-  | { id: string; t: "note"; page: number; x: number; y: number; text: string };
+  | { id: string; t: "note"; page: number; x: number; y: number; text: string }
+  | { id: string; t: "bookmark"; page: number };
 export type PdfDoc = { v: 1; file: string; marks: PdfMark[] };
 
 export function parsePdf(body: string): PdfDoc {
