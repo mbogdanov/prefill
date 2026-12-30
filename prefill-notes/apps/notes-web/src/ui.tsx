@@ -1,6 +1,7 @@
 import { SuiteWordmark } from "../../../../prefill-web/src/SuiteWordmark";
 import { APP_NAME, suiteAuth } from "./base";
 import { useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { isCapsLockOn } from "./capslock";
 
 /** The standard loading mark: a small animated dither. Colour follows the text around it. */
 export function Dither({ className = "size-4" }: { className?: string }) {
@@ -29,10 +30,13 @@ export function Logo({ tagClass = "" }: { tagClass?: string }) {
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: ReactNode };
 
-export function Field({ label, hint, className = "", type, ...input }: FieldProps) {
+export function Field({ label, hint, className = "", type, onKeyDown, onKeyUp, onBlur, ...input }: FieldProps) {
   const id = useId();
   const [show, setShow] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
   const password = type === "password";
+  const capsHint = password && capsLock;
+  const describedBy = [hint ? `${id}-hint` : null, capsHint ? `${id}-caps` : null].filter(Boolean).join(" ") || undefined;
   return (
     <div className={className}>
       <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium">
@@ -43,8 +47,20 @@ export function Field({ label, hint, className = "", type, ...input }: FieldProp
         <input
           id={id}
           type={password ? (show ? "text" : "password") : type}
-          aria-describedby={hint ? `${id}-hint` : undefined}
+          aria-describedby={describedBy}
           {...input}
+          onKeyDown={(e) => {
+            if (password) setCapsLock(isCapsLockOn(e));
+            onKeyDown?.(e);
+          }}
+          onKeyUp={(e) => {
+            if (password) setCapsLock(isCapsLockOn(e));
+            onKeyUp?.(e);
+          }}
+          onBlur={(e) => {
+            if (password) setCapsLock(false);
+            onBlur?.(e);
+          }}
           className={`notch h-11 w-full bg-paper px-4 text-[15px] outline-none placeholder:text-muted/70 disabled:opacity-60 ${password ? "pr-16" : ""}`}
         />
         {password && (
@@ -58,6 +74,11 @@ export function Field({ label, hint, className = "", type, ...input }: FieldProp
           </button>
         )}
       </div>
+      {capsHint && (
+        <p id={`${id}-caps`} role="status" className="mt-1.5 text-[12.5px] leading-[1.5] text-muted">
+          Caps Lock is on
+        </p>
+      )}
       {hint && (
         <p id={`${id}-hint`} className="mt-1.5 text-[12.5px] leading-[1.5] text-muted">
           {hint}
