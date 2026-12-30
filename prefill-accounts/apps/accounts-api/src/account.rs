@@ -296,6 +296,21 @@ pub async fn start_email_change(
     Ok(Json(Done { ok: true }))
 }
 
+/// Cancel a pending address change so the old address stays and the confirmation link stops working.
+pub async fn cancel_email_change(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<Done>, ApiError> {
+    let user = auth::session_user(&state, &headers).await?;
+    sqlx::query("DELETE FROM email_changes WHERE user_id = $1")
+        .bind(user.id)
+        .execute(&state.db)
+        .await
+        .map_err(auth::db_error)?;
+    tracing::info!(user = %user.id, "pending email change canceled");
+    Ok(Json(Done { ok: true }))
+}
+
 async fn apply_email_change(state: &AppState, user: Uuid, new: &str) -> Result<(), ApiError> {
     sqlx::query("UPDATE users SET email = $2, email_verified_at = COALESCE(email_verified_at, now()) WHERE id = $1")
         .bind(user)

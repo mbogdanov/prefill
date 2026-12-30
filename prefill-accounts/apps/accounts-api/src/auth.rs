@@ -154,6 +154,8 @@ struct MeUser {
     email_verified: bool,
     /// False for accounts made before recovery keys could be used; they can make one in Security.
     recovery_key_set: bool,
+    /// New address waiting for confirmation, while the 24-hour link is still valid.
+    pending_email: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -166,7 +168,7 @@ struct MeKeys {
 impl From<UserRow> for Me {
     fn from(u: UserRow) -> Self {
         Me {
-            user: MeUser { id: u.id, email: u.email, email_verified: u.email_verified_at.is_some(), recovery_key_set: u.recovery_key_set },
+            user: MeUser { id: u.id, email: u.email, email_verified: u.email_verified_at.is_some(), recovery_key_set: u.recovery_key_set, pending_email: None },
             kdf: Kdf {
                 salt: b64_encode(&u.kdf_salt),
                 opslimit: u.kdf_opslimit as u32,
@@ -468,7 +470,16 @@ pub async fn me(State(state): State<AppState>, headers: HeaderMap) -> Result<Jso
     if let Some(app) = crate::activity::app_of(&state, &headers) {
         crate::activity::record(&state.db, user.id, app).await;
     }
-    Ok(Json(user.into()))
+    let pending: Option<String> = sqlx::query_scalar(
+        "SELECT new_email FROM email_changes WHERE user_id = $1 AND expires_at > now()",
+    )
+    .bind(user.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(db_error)?;
+    let mut me: Me = user.into();
+    me.user.pending_email = pending;
+    Ok(Json(me))
 }
 
 pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Response {

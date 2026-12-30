@@ -32,7 +32,7 @@ export function Security({ me, section, onBack, onChanged, onSignedOut }: { me: 
         <h1 className="text-[28px] font-semibold tracking-tight">Account</h1>
         <p className="mt-2 text-[15px] text-muted">{me.user.email}</p>
         <div className="mt-10 flex max-w-[560px] flex-col gap-8">
-          <ChangeEmail me={me} />
+          <ChangeEmail me={me} onChanged={onChanged} />
           <div>
             <Button type="button" variant="plain" onClick={onSignedOut}>
               Sign out on this device
@@ -238,12 +238,27 @@ function DeleteAccount({ me }: { me: Me }) {
 }
 
 /** Changing the address needs the password and a link opened from the NEW address. */
-function ChangeEmail({ me }: { me: Me }) {
+function ChangeEmail({ me, onChanged }: { me: Me; onChanged: (me: Me) => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
+  const pending = me.user.pending_email ?? sent;
+
+  async function cancel() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setSent(null);
+    try {
+      await api.cancelEmailChange();
+      onChanged(await api.me());
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+    setBusy(false);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -260,6 +275,7 @@ function ChangeEmail({ me }: { me: Me }) {
         setSent(email.trim());
         setEmail("");
         setPassword("");
+        onChanged(await api.me());
       }
     } catch (err) {
       setError(errorMessage(err));
@@ -276,9 +292,17 @@ function ChangeEmail({ me }: { me: Me }) {
         </p>
         <Field label="New email" type="email" name="new-email" autoComplete="off" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Field label="Your password" type="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        {pending && (
+          <Notice>
+            A change to <span className="text-ink">{pending}</span> is pending. Open the link we emailed to finish. Your old address keeps working until then.{" "}
+            <button type="button" onClick={() => void cancel()} disabled={busy} className="font-medium underline decoration-hair decoration-2 underline-offset-4 hover:decoration-ink disabled:opacity-50">
+              Cancel change
+            </button>
+          </Notice>
+        )}
         <div aria-live="polite">
           {error && <FormError>{error}</FormError>}
-          {sent && <Notice>We sent a link to {sent}. Open it to finish. Your old address keeps working until then.</Notice>}
+          {!pending && sent && <Notice>We sent a link to {sent}. Open it to finish. Your old address keeps working until then.</Notice>}
         </div>
         <Button type="submit" variant="plain" busy={busy}>{busy ? "Checking…" : "Send confirmation link"}</Button>
       </form>

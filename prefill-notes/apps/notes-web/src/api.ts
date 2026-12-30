@@ -7,7 +7,7 @@ import { report, reportUser, routeOf } from "./report";
 import type { Kdf, KeyBundle, PasswordChange, Recovered, RecoveryKeyChange } from "./crypto/client";
 
 export type Me = {
-  user: { id: string; email: string; email_verified: boolean; recovery_key_set: boolean };
+  user: { id: string; email: string; email_verified: boolean; recovery_key_set: boolean; pending_email?: string | null };
   plan: { id: string; name: string; storage_limit_bytes: number; storage_used_bytes: number };
   kdf: Kdf;
   keys: { wrapped_account_key: string; public_key: string; wrapped_private_key: string };
@@ -140,6 +140,7 @@ export const api = {
   revokeSession: (id: string) => call<{ ok: true }>(`/api/account/sessions/${id}`, {}, "DELETE"),
   revokeOtherSessions: () => call<{ ok: true }>("/api/account/sessions/revoke-others", {}),
   changeEmail: (currentAuthKey: string, newEmail: string) => call<{ ok: true }>("/api/account/email", { current_auth_key: currentAuthKey, new_email: newEmail }),
+  cancelEmailChange: () => call<{ ok: true }>("/api/account/email", {}, "DELETE"),
   confirmEmailChange: (token: string) => call<{ ok: true }>("/api/auth/confirm-email-change", { token }),
   billing: () => call<Billing>("/api/billing"),
   /** One plan covers every prefill app, so only the billing period is chosen. */

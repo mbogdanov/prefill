@@ -678,3 +678,68 @@ async fn signed_monthly_and_annual_renewals_preserve_compute_anniversary() {
         assert_eq!(end.to_rfc3339(), "2026-03-31T15:30:00+00:00");
     }
 }
+
+/// A pending email change is visible on /me while unexpired, can be canceled, and its token
+/// then fails with 400 invalid_token.
+#[tokio::test]
+async fn pending_email_change_is_visible_cancelable_and_expires() {
+    let db = db_or_skip!();
+    let state = state(db.clone(), "notes=http://notes.test");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, crate::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>()).await.unwrap();
+    });
+    let u = user(&db, true).await;
+    sqlx::query("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '1 day')")
+        .bind(crate::auth::token_hash("tok-email"))
+        .bind(u)
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO email_changes (user_id, new_email, token_hash, expires_at) VALUES ($1, $2, $3, now() + interval '1 day')",
+    )
+    .bind(u)
+    .bind("new@example.com")
+    .bind(crate::auth::token_hash("email-token"))
+    .execute(&db)
+    .await
+    .unwrap();
+
+    let client = reqwest::Client::new();
+    let base = format!("http://{addr}");
+    let cookie = ["Cookie: prefill_session=tok-email"];
+
+    let me: serde_json::Value = client.get(format!("{base}/api/account/me")).header("Cookie", cookie[0]).send().await.unwrap().json().await.unwrap();
+    assert_eq!(me["user"]["pending_email"], "new@example.com");
+    assert!((me["user"]["email"].as_str().unwrap()).ends_with("@example.com"));
+
+    let res = client.delete(format!("{base}/api/account/email")).header("Cookie", cookie[0]).send().await.unwrap();
+    assert_eq!(res.status(), reqwest::StatusCode::OK);
+    let me: serde_json::Value = client.get(format!("{base}/api/account/me")).header("Cookie", cookie[0]).send().await.unwrap().json().await.unwrap();
+    assert!(me["user"]["pending_email"].is_null());
+
+    // The canceled token can no longer confirm the change.
+    let res = client
+        .post(format!("{base}/api/auth/confirm-email-change"))
+        .json(&json!({ "token": "email-token" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(res.status(), reqwest::StatusCode::BAD_REQUEST);
+    assert_eq!(res.json::<serde_json::Value>().await.unwrap()["error"], "invalid_token");
+
+    // An expired pending change is not shown.
+    sqlx::query(
+        "INSERT INTO email_changes (user_id, new_email, token_hash, expires_at) VALUES ($1, $2, $3, now() - interval '1 hour')",
+    )
+    .bind(u)
+    .bind("expired@example.com")
+    .bind(crate::auth::token_hash("expired-token"))
+    .execute(&db)
+    .await
+    .unwrap();
+    let me: serde_json::Value = client.get(format!("{base}/api/account/me")).header("Cookie", cookie[0]).send().await.unwrap().json().await.unwrap();
+    assert!(me["user"]["pending_email"].is_null());
+}
