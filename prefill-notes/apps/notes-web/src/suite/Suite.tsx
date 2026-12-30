@@ -19,6 +19,7 @@ import { exportFolder } from "./export";
 import { moveWouldCycle } from "./move";
 import { confirmRecursiveTrash, planRecursiveRestore, planRecursiveTrash } from "./trash";
 import { selectedFileBytes } from "./bulk-selection";
+import { bulkZipNote, zipSelectedFiles } from "./bulk-zip";
 import { BulkSelectionSummary } from "./BulkSelectionSummary";
 import { scanDuplicateFiles, startDuplicateScan } from "./duplicates";
 import { Review } from "./Review";
@@ -1711,6 +1712,14 @@ export default function Suite(props: Props) {
   async function bulkDownload() {
     for (const i of checkedFiles) await download(i.data.name, new Blob([(await bytes(i)) as BlobPart]));
   }
+  async function bulkDownloadZip() {
+    if (checkedFiles.length < 2) return;
+    const result = await zipSelectedFiles(
+      checkedFiles.map((i) => ({ name: i.data.name || "file", load: async () => (await bytes(i)) as Uint8Array })),
+    );
+    if (result.blob) download("prefill-drive.zip", result.blob);
+    say(bulkZipNote(result.included, result.failed));
+  }
   async function moveItemsTo(ids: string[], target: string) {
     const idSet = new Set(ids);
     const toMove = itemsRef.current.filter((i) => idSet.has(i.id) && !i.data.driveTrash);
@@ -2536,11 +2545,15 @@ export default function Suite(props: Props) {
               <button type="button" onClick={() => act(bulkStar)}>
                 {allStarred ? "★ Unstar" : "☆ Star"}
               </button>
-              {checkedFiles.length > 0 && (
+              {checkedFiles.length > 0 && (currentAppId === "drive" && checkedFiles.length >= 2 ? (
+                <button type="button" onClick={() => act(bulkDownloadZip)}>
+                  ↓ Download as ZIP
+                </button>
+              ) : (
                 <button type="button" onClick={() => act(bulkDownload)}>
                   ↓ Download
                 </button>
-              )}
+              ))}
               <button type="button" onClick={() => setBulkMove(true)}>
                 Move…
               </button>
