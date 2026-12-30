@@ -6,6 +6,7 @@ import { Icon, type IconName } from "../icons";
 import { TYPE_FOLDER, TYPE_PAGE, dragHas } from "../notes/dnd";
 import type { useNotes } from "../notes/store";
 import { isCanvas } from "../notes/page";
+import { canSaveAsTemplate } from "../notes/templates";
 import { canMoveFolder, childFolders, childPages, pathOf, subtree, type Folder } from "../notes/tree";
 import type { Entry, Page } from "../notes/types";
 import { BASE } from "../base";
@@ -286,6 +287,7 @@ export function Sidebar({
         if (id) onOpen(id);
       },
     },
+    ...(canSaveAsTemplate(p.data) ? [{ label: "Save as template", icon: "copy" as IconName, onSelect: () => void notes.createTemplateFromPage(p.data) }] : []),
     { label: "Move to…", icon: "folder", disabled: folders.length === 0, onSelect: () => moveMenu({ kind: "page", p }) },
     { label: isCanvas(p.data) ? "Export as SVG" : "Export as markdown", icon: "download", onSelect: () => onExportPage(p) },
     "sep",

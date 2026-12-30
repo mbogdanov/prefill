@@ -10,7 +10,8 @@ import { api, ApiError, errorMessage } from "../api";
 import { vault } from "../crypto/client";
 import { report } from "../report";
 import { fileBytes, MAX_FILE_BYTES, maxFileBytes, parsePdf, readFile, serializePdf, storageInfo, uploadFile } from "./files";
-import { isContent, isFile, isNotebook, isPage, isPicture, type Content, type Entry, type Notebook, type Page, type Picture } from "./types";
+import { isContent, isFile, isNotebook, isPage, isPicture, isTemplate, type Content, type Entry, type Notebook, type NoteTemplate, type Page, type Picture } from "./types";
+import { normalizeTemplateName, sortTemplates, templateFromPage } from "./templates";
 
 export type Status = "loading" | "ready" | "error";
 /** `error` carries a message; `offline` / `waiting` mean writes are queued to retry. */
@@ -291,6 +292,12 @@ export function useNotes(onUsage: (bytes: number) => void) {
     return e && e.data.type === "page" ? createPage(e.data.notebook, `${e.data.title || "Untitled"} copy`, e.data.body, e.data.kind) : null;
   };
 
+  /** Save a text note's title and body as a private template for new pages. */
+  const createTemplate = (name: string, body: string) =>
+    create({ type: "template", name: normalizeTemplateName(name), body, created: Date.now() });
+  const renameTemplate = (id: string, name: string) => edit<NoteTemplate>(id, (t) => ({ ...t, name: normalizeTemplateName(name) }));
+  const removeTemplate = (id: string) => remove([id]);
+
   const renameNotebook = (id: string, name: string) => edit<Notebook>(id, (n) => ({ ...n, name }));
   const colorNotebook = (id: string, color?: string) => edit<Notebook>(id, (n) => ({ ...n, color }));
   const editPage = (id: string, patch: Partial<Pick<Page, "title" | "body" | "notebook" | "starred" | "icon" | "paper" | "font">>) =>
@@ -446,6 +453,7 @@ export function useNotes(onUsage: (bytes: number) => void) {
   const trash = trashGroups([...folders, ...allPages]);
   const notebooks = folders.filter((e) => !e.data.trash).sort((a, b) => a.data.created - b.data.created);
   const pages = allPages.filter((e) => !e.data.trash);
+  const templates = sortTemplates(all.filter(isTemplate));
   function moveToTrash(ids: string[], name: string) {
     const mark = { group: crypto.randomUUID(), at: Date.now(), name };
     for (const id of ids) edit<Page | Notebook>(id, (data) => ({ ...data, trash: mark }));
@@ -503,6 +511,11 @@ export function useNotes(onUsage: (bytes: number) => void) {
         (e) => setState({ status: "error", error: errorMessage(e) }),
       );
     },
+    templates,
+    createTemplate,
+    createTemplateFromPage: (page: Pick<Page, "title" | "body">) => create(templateFromPage(page)),
+    renameTemplate,
+    removeTemplate,
     createNotebook,
     createPage,
     createCanvas,

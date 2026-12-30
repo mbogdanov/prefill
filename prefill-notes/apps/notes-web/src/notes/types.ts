@@ -40,7 +40,10 @@ export type Picture = { type: "image"; data: string; ext?: boolean; mime?: strin
 /** `data` is the base64 bytes, or empty when `ext` says they are encrypted in object storage under this record's id. */
 export type FileRec = { fromDrive?:string; type: "file"; name: string; mime: string; size: number; data: string; ext?: boolean; created: number };
 
-export type Content = Notebook | Page | Picture | FileRec;
+/** A private note template the person saved, with the markdown body a new page starts from. */
+export type NoteTemplate = { type: "template"; name: string; body: string; created: number };
+
+export type Content = Notebook | Page | Picture | FileRec | NoteTemplate;
 
 /** A decrypted record plus the version the server last confirmed. */
 export type Entry<T extends Content = Content> = { id: string; version: number; data: T };
@@ -50,6 +53,7 @@ export const isPage = (e: Entry): e is Entry<Page> => e.data.type === "page";
 
 export const isFile = (e: Entry): e is Entry<FileRec> => e.data.type === "file";
 export const isPicture = (e: Entry): e is Entry<Picture> => e.data.type === "image";
+export const isTemplate = (e: Entry): e is Entry<NoteTemplate> => e.data.type === "template";
 
 export function isContent(value: unknown): value is Content {
   const v = value as Content | null;
@@ -58,5 +62,6 @@ export function isContent(value: unknown): value is Content {
   if (v.type === "page") return typeof v.notebook === "string" && typeof v.title === "string" && typeof v.body === "string";
   if (v.type === "file") return typeof v.name === "string" && typeof v.mime === "string" && typeof v.data === "string";
   if (v.type === "image") return typeof v.data === "string" && (v.ext === true || v.data.startsWith("data:image/"));
+  if (v.type === "template") return typeof v.name === "string" && typeof v.body === "string" && typeof v.created === "number";
   return false;
 }

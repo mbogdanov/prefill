@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { useNotes } from "../notes/store";
+import { canSaveAsTemplate } from "../notes/templates";
 import { pathOf } from "../notes/tree";
 import { Dialog } from "./Dialog";
 
 export type Panel = "New" | "Starred" | "Recently opened" | "Trash" | "Open pages";
-export type LibraryView = Panel | { kind: "trash"; ids: string[]; name: string } | { kind: "manage"; id: string };
+export type LibraryView = Panel | { kind: "trash"; ids: string[]; name: string } | { kind: "manage"; id: string } | { kind: "template"; id: string };
 const templates = [
   ["Checklist", "- [ ] First item\n- [ ] Next item"],
   ["Meeting notes", "## Attendees\n\n## Discussion\n\n## Decisions\n\n## Next steps\n\n- [ ] Follow up"],
@@ -38,7 +39,9 @@ export function Library({
   const [purging, setPurging] = useState("");
   const [dest, setDest] = useState("");
   const p = typeof view === "object" && view.kind === "manage" ? notes.pages.find((p) => p.id === view.id) : undefined;
+  const tpl = typeof view === "object" && view.kind === "template" ? notes.templates.find((t) => t.id === view.id) : undefined;
   const [title, setTitle] = useState(p?.data.title ?? "");
+  const [tplName, setTplName] = useState(tpl?.data.name ?? "");
   const [target, setTarget] = useState(p?.data.notebook ?? "");
   const pick = (id: string) => {
     close();
@@ -55,7 +58,7 @@ export function Library({
   const pages = view === "Starred" ? notes.pages.filter((p) => p.data.starred) : ordered(view === "Open pages" ? tabs : recent);
   const confirm = typeof view === "object" && view.kind === "trash" ? view : null;
   return (
-    <Dialog title={typeof view === "string" ? view : confirm ? "Move to trash?" : "Page options"} close={close}>
+    <Dialog title={typeof view === "string" ? view : confirm ? "Move to trash?" : tpl ? "Template options" : "Page options"} close={close}>
       {view === "New" ? (
         <>
           <label className="block p-4">
@@ -95,6 +98,26 @@ export function Library({
               {name}
             </button>
           ))}
+          {notes.templates.length > 0 && (
+            <>
+              <h3 className="border-t border-hair px-4 pt-3 text-xs text-muted">My templates</h3>
+              {notes.templates.map((t) => (
+                <div key={t.id} className="flex items-center">
+                  <button className="choice flex-1" onClick={() => pick(notes.createPage(dest, t.data.name, t.data.body))}>
+                    {t.data.name}
+                  </button>
+                  <button
+                    type="button"
+                    className="action mr-2"
+                    aria-label={`Rename or delete template ${t.data.name}`}
+                    onClick={() => show({ kind: "template", id: t.id })}
+                  >
+                    Edit
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
         </>
       ) : confirm ? (
         <div className="space-y-4 p-4">
@@ -156,6 +179,32 @@ export function Library({
             </div>
           ))}
         </>
+      ) : tpl ? (
+        <>
+          <form
+            className="grid gap-3 border-b border-hair p-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              notes.renameTemplate(tpl.id, tplName);
+              close();
+            }}
+          >
+            <label>
+              Template name
+              <input value={tplName} onChange={(e) => setTplName(e.target.value)} />
+            </label>
+            <button className="action primary">Save changes</button>
+          </form>
+          <button
+            className="choice text-danger"
+            onClick={() => {
+              void notes.removeTemplate(tpl.id);
+              close();
+            }}
+          >
+            Delete template
+          </button>
+        </>
       ) : p ? (
         <>
           <form
@@ -197,6 +246,17 @@ export function Library({
           >
             Duplicate
           </button>
+          {canSaveAsTemplate(p.data) && (
+            <button
+              className="choice"
+              onClick={() => {
+                notes.createTemplateFromPage(p.data);
+                close();
+              }}
+            >
+              Save as template
+            </button>
+          )}
           <button className="choice" onClick={() => show({ kind: "trash", name: p.data.title || "Untitled", ids: [p.id] })}>
             Move to trash
           </button>
