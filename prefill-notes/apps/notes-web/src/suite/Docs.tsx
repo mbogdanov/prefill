@@ -16,6 +16,7 @@ import { modKey } from "../platform";
 import { base64ToBytes, type SharedAttachment } from "./share";
 import { bytes, download, isFile, type Data, type Item } from "./storage";
 import { docxBlob, type DocxEmbed } from "./docx";
+import { plainText } from "./docs-plain-text";
 import { countCharacters, countWords, formatWordCount } from "./word-count";
 import { DocFind } from "./DocFind";
 import { docDate } from "./docs-date";
@@ -2449,6 +2450,9 @@ export function Docs({
       <button type="button" role="menuitem" onClick={() => (download(data.name + ".md", new Blob([editor.getMarkdown()], { type: "text/markdown" })), setMenu(null))}>
         Markdown (.md)
       </button>
+      <button type="button" role="menuitem" onClick={() => (download(data.name + ".txt", new Blob([plainText(editor.getJSON())], { type: "text/plain" })), setMenu(null))}>
+        Plain text (.txt)
+      </button>
       <button type="button" role="menuitem" onClick={() => (setMenu(null), window.print())}>
         <span>Print / PDF</span>
         <kbd>{shortcutHint("P")}</kbd>
@@ -3324,6 +3328,9 @@ export function DocsView({
         </button>
         <button type="button" onClick={() => download(data.name + ".md", new Blob([editor.getMarkdown()], { type: "text/markdown" }))}>
           Download Markdown
+        </button>
+        <button type="button" onClick={() => download(data.name + ".txt", new Blob([plainText(editor.getJSON())], { type: "text/plain" }))}>
+          Download TXT
         </button>
         <button type="button" onClick={() => window.print()}>
           Print / PDF
