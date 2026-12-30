@@ -61,7 +61,7 @@ export type List = {
   layout: "list" | "board";
 };
 
-export type Section = { id: string; name: string };
+export type Section = { id: string; name: string; /** Optional limit on open tasks in this board column. */ limit?: number };
 
 export type Attachment = { id: string; name: string; mime: string; size: number; added: number };
 /** A place saved by name. The coordinates stay inside the encrypted record. */

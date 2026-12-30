@@ -3,7 +3,7 @@ import { TaskDialog } from "./TaskDialog";
 import { sectionOf } from "./views";
 import type { Entry, List, Section, Task } from "./types";
 
-type Action = "options" | "rename" | "add" | "delete";
+type Action = "options" | "rename" | "add" | "delete" | "limit";
 type Undo = { list: string; section: Section; index: number; destination: string | null; tasks: Set<string> };
 const item = "block min-h-11 w-full px-4 text-left text-sm hover:bg-paper disabled:text-off";
 export function useColumns(
@@ -16,6 +16,7 @@ export function useColumns(
   const [dialog, setDialog] = useState<{ action: Action; id: string | null; list: string } | null>(null);
   const [undo, setUndo] = useState<Undo | null>(null);
   const [name, setName] = useState("");
+  const [limitText, setLimitText] = useState("");
   const [destination, setDestination] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -31,6 +32,7 @@ export function useColumns(
     if (!list) return;
     setDialog({ action, id, list: list.id });
     setName(action === "add" ? "" : (sections.find((x) => x.id === id)?.name ?? "Tasks"));
+    setLimitText(String(sections.find((x) => x.id === id)?.limit ?? ""));
     setDestination(sections.find((x) => x.id !== id)?.id ?? null);
   };
   const close = () => setDialog(null);
@@ -82,8 +84,23 @@ export function useColumns(
     setUndo(null);
     reveal(undo.section.id);
   }
+  function saveLimit(remove = false) {
+    if (!active) return;
+    const n = Number(limitText);
+    if (!remove && (!Number.isInteger(n) || n < 1)) return;
+    save(sections.map((x) => {
+      if (x.id !== active.id) return x;
+      const { limit: _drop, ...rest } = x;
+      return remove ? rest : { ...rest, limit: n };
+    }));
+  }
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (dialog?.action === "limit") {
+      saveLimit();
+      reveal(active?.id ?? "");
+      return;
+    }
     if (!name.trim()) return;
     const made = { id: active?.id ?? crypto.randomUUID(), name: name.trim() };
     if (dialog?.action === "add") save([...(sections.length ? sections : board || records.length ? [{ id: crypto.randomUUID(), name: "Tasks" }] : []), made]);
@@ -91,7 +108,7 @@ export function useColumns(
     reveal(made.id);
   }
   const label =
-    dialog?.action === "add" ? "Add " + noun : dialog?.action === "rename" ? "Rename " + noun : dialog?.action === "delete" ? "Delete " + noun : name;
+    dialog?.action === "add" ? "Add " + noun : dialog?.action === "rename" ? "Rename " + noun : dialog?.action === "delete" ? "Delete " + noun : dialog?.action === "limit" ? "Task limit" : name;
   const overlay = (
     <>
       {dialog && dialog.list === list?.id && (!dialog.id || active) && (
@@ -124,6 +141,18 @@ export function useColumns(
                   <button className={item} disabled={index === sections.length - 1} onClick={() => move(active.id, index + 1)}>
                     Move {board ? "right" : "down"}
                   </button>
+                </>
+              )}
+              {board && active && (
+                <>
+                  <button className={item} onClick={() => open("limit", dialog.id)}>
+                    {active.limit ? "Change task limit" : "Set task limit"}
+                  </button>
+                  {active.limit && (
+                    <button className={item} onClick={() => (close(), saveLimit(true))}>
+                      Remove task limit
+                    </button>
+                  )}
                 </>
               )}
               {active ? (
@@ -172,6 +201,21 @@ export function useColumns(
                     </label>
                   )}
                 </>
+              ) : dialog.action === "limit" ? (
+                <label className="block">
+                  Most open tasks in this column
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    aria-label="Open task limit"
+                    placeholder="No limit"
+                    className="mt-1 block h-11 w-full border border-ink px-3 text-base"
+                    value={limitText}
+                    onChange={(e) => setLimitText(e.target.value)}
+                  />
+                  <span className="mt-1 block text-xs text-muted">Completed tasks do not count. Adding more still works; the column shows a warning.</span>
+                </label>
               ) : (
                 <input
                   ref={focusName}
@@ -186,8 +230,11 @@ export function useColumns(
                 <button type="button" className="nbtn" onClick={close}>
                   Cancel
                 </button>
-                <button className="nbtn solid" disabled={dialog.action !== "delete" && !name.trim()}>
-                  {dialog.action === "rename" ? "Save" : label}
+                <button
+                  className="nbtn solid"
+                  disabled={dialog.action === "limit" ? !(Number.isInteger(Number(limitText)) && Number(limitText) >= 1) : dialog.action !== "delete" && !name.trim()}
+                >
+                  {dialog.action === "rename" || dialog.action === "limit" ? "Save" : label}
                 </button>
               </div>
             </form>

@@ -295,3 +295,9 @@ export function moveSubtask(subs: Subtask[], id: string, delta: -1 | 1): Subtask
   [next[from], next[to]] = [next[to], next[from]];
   return next;
 }
+
+/** A board column's open count and optional limit: "2", or "3 of 3" with a warning past it. */
+export function columnLoad(openCount: number, limit?: number): { label: string; over: boolean } {
+  if (!limit || limit < 1) return { label: String(openCount), over: false };
+  return { label: `${openCount} of ${limit}`, over: openCount > limit };
+}

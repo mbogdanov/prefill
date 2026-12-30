@@ -6,7 +6,7 @@ import { dueLabel, durationLabel, timeLabel } from "./dates";
 import { Plus, Tick, PriorityBars, Bell, CalendarDays, Hourglass, Paperclip, Repeat } from "./pixels";
 import type { RowContext } from "./TaskRow";
 import type { Entry, Section, Task } from "./types";
-import { bySection, minutesLeft } from "./views";
+import { bySection, columnLoad, minutesLeft } from "./views";
 import { CompletionBurst } from "./Celebration";
 
 type Drag = { id: string; x: number; y: number; dx: number; dy: number; w: number; over: { section: string | null; index: number } | null };
@@ -329,6 +329,7 @@ export function Board({
           const left = minutesLeft(columnTasks);
           const openCount = columnTasks.filter((t) => t.data.done === null).length;
           const doneCount = columnTasks.length - openCount;
+          const load = columnLoad(openCount, section?.limit);
           return (
             <section
               key={id ?? "all"}
@@ -373,10 +374,10 @@ export function Board({
                     {colName(id)}
                   </button>
                   <span
-                    title={`${openCount} open${doneCount ? `, ${doneCount} done` : ""}`}
-                    className="flex items-baseline gap-1 font-mono text-xs font-normal text-muted"
+                    title={`${openCount} open${section?.limit ? `, limit ${section.limit}` : ""}${doneCount ? `, ${doneCount} done` : ""}`}
+                    className={`flex items-baseline gap-1 font-mono text-xs font-normal ${load.over ? "text-ink font-semibold" : "text-muted"}`}
                   >
-                    {openCount}
+                    {load.label}
                     {doneCount > 0 && <span className="text-[11px]">+{doneCount} done</span>}
                   </span>
                 </h2>
@@ -389,6 +390,11 @@ export function Board({
                 </button>
                 {controls.options(section)}
               </div>
+              {load.over && (
+                <p role="alert" className="mx-2 mt-2 border border-ink px-2 py-1 text-xs">
+                  {load.label}: this column is over its limit. Move a task out to clear this.
+                </p>
+              )}
               {left > 0 && <p className="px-3 pt-2 font-mono text-xs text-muted">{durationLabel(left)} left</p>}
               <ul className="flex min-h-[60px] flex-col gap-2 p-2">
                 {!columnTasks.length && over < 0 && <li className="border border-dashed border-hair px-2 py-4 text-center text-sm text-muted">Drop a task here</li>}

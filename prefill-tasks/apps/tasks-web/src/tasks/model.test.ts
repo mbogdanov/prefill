@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { addDays, dayKey, daysBetween, dueLabel, parseDay, timeLabel } from "./dates.ts";
 import { parseQuick, cleanTag } from "./quick.ts";
 import { parseEstimate, parseSentence, tokenKey } from "./sentence.ts";
-import { adoptSections, byList, bySection, counts, inList, logbook, minutesLeft, moveSubtask, orderBetween, retag, sectionOf, today, upcoming, viewFromPath, viewPath, withTag } from "./views.ts";
+import { adoptSections, byList, bySection, columnLoad, counts, inList, logbook, minutesLeft, moveSubtask, orderBetween, retag, sectionOf, today, upcoming, viewFromPath, viewPath, withTag } from "./views.ts";
 import { newTask, normalize, type Entry, type Task } from "./types.ts";
 
 const DAY = "2026-12-11"; // a Friday
@@ -113,6 +113,14 @@ test("overdue tasks stay in place with the celebration while completing", () => 
   const always = today([openLate, olderDone, task({ due: DAY })], DAY, new Set(), "always");
   assert.ok(always.overdue.includes(olderDone));
   assert.deepEqual(always.openOverdue, [openLate]);
+});
+
+test("a board column shows its open count against an optional limit", () => {
+  assert.deepEqual(columnLoad(2), { label: "2", over: false });
+  assert.deepEqual(columnLoad(3, 3), { label: "3 of 3", over: false });
+  assert.deepEqual(columnLoad(4, 3), { label: "4 of 3", over: true });
+  assert.deepEqual(columnLoad(1, 3), { label: "1 of 3", over: false });
+  assert.deepEqual(columnLoad(2, 0), { label: "2", over: false });
 });
 
 test("old completed-task preference migrates to showCompleted", () => {
