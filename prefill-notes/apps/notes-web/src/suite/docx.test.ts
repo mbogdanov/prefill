@@ -300,3 +300,33 @@ test("Round-trip export -> import preserves rich formatting, tabs, images, table
   assert.deepEqual(table.content![0].content![0].attrs?.colwidth, [200]);
   assert.equal(table.content![1].content?.length, 1);
 });
+
+test("Word download keeps non-default page setup", async (t) => {
+  const read = await archive(
+    t,
+    docxBlob(
+      "Page setup",
+      { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Landscape A4" }] }] },
+      new Map(),
+      { paper: "a4", orientation: "landscape", marginTop: 0.5, marginRight: 0.75, marginBottom: 0.5, marginLeft: 0.75 },
+    ),
+  );
+  const xml = read("word/document.xml");
+  assert.match(xml, /<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"\/>/);
+  assert.match(xml, /<w:pgMar w:top="720" w:right="1080" w:bottom="720" w:left="1080"/);
+});
+
+test("Word download keeps a legal portrait page with default margins", async (t) => {
+  const read = await archive(
+    t,
+    docxBlob(
+      "Legal",
+      { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Legal" }] }] },
+      new Map(),
+      { paper: "legal", orientation: "portrait", marginTop: 1, marginRight: 1, marginBottom: 1, marginLeft: 1 },
+    ),
+  );
+  const xml = read("word/document.xml");
+  assert.match(xml, /<w:pgSz w:w="12240" w:h="20160"\/>/);
+  assert.match(xml, /<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/);
+});

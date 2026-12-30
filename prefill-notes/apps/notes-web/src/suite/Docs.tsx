@@ -414,7 +414,12 @@ async function fileToImageDataUrl(file: File): Promise<string> {
   }
 }
 
-async function downloadWord(name: string, doc: JSONContent, source: { items: Item[] } | { attachments?: Record<string, SharedAttachment> }) {
+async function downloadWord(
+  name: string,
+  doc: JSONContent,
+  source: { items: Item[] } | { attachments?: Record<string, SharedAttachment> },
+  pageSetup?: PageSetup,
+) {
   const embeds = new Map<string, DocxEmbed>();
   const attachments = "attachments" in source ? source.attachments : undefined;
   for (const id of embedIds(doc, "attachment")) {
@@ -449,7 +454,7 @@ async function downloadWord(name: string, doc: JSONContent, source: { items: Ite
       }
     }
   }
-  download(name + ".docx", docxBlob(name, doc, embeds));
+  download(name + ".docx", docxBlob(name, doc, embeds, pageSetup));
 }
 
 // ── Custom TipTap Nodes & Marks matching document-import.ts & docx.ts schema contract ──
@@ -2443,7 +2448,7 @@ export function Docs({
       </button>
       <div className="doc-menu-sep" />
       <div className="doc-menu-label">Download</div>
-      <button type="button" role="menuitem" onClick={() => { setMenu(null); void downloadWord(data.name, editor.getJSON(), { items }); }}>
+      <button type="button" role="menuitem" onClick={() => { setMenu(null); void downloadWord(data.name, editor.getJSON(), { items }, pageSetup); }}>
         Word document (.docx)
       </button>
       <button type="button" role="menuitem" onClick={() => (download(data.name + ".md", new Blob([editor.getMarkdown()], { type: "text/markdown" })), setMenu(null))}>
@@ -3319,7 +3324,7 @@ export function DocsView({
     <AttachmentContext.Provider value={renderAttachment}>
       <div className="tools doc-tools doc-view-tools" role="group" aria-label="Read-only document actions">
         <span className="view-badge">Read only</span>
-        <button type="button" title="Download Word document (.docx)" onClick={() => void downloadWord(data.name, editor.getJSON(), { attachments: data.attachments })}>
+        <button type="button" title="Download Word document (.docx)" onClick={() => void downloadWord(data.name, editor.getJSON(), { attachments: data.attachments }, pageSetup)}>
           Download DOCX
         </button>
         <button type="button" onClick={() => download(data.name + ".md", new Blob([editor.getMarkdown()], { type: "text/markdown" }))}>
