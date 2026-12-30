@@ -7,6 +7,7 @@ import { TYPE_FOLDER, TYPE_PAGE, dragHas } from "../notes/dnd";
 import type { useNotes } from "../notes/store";
 import { isCanvas } from "../notes/page";
 import { canMoveFolder, childFolders, childPages, pathOf, subtree, type Folder } from "../notes/tree";
+import { copyTitleText, sidebarPageTitle } from "../notes/page-title";
 import type { Entry, Page } from "../notes/types";
 import { BASE } from "../base";
 import { Logo } from "../ui";
@@ -110,6 +111,8 @@ export function Sidebar({
   const pages = notes.pages;
   const phone = usePhone();
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [titleStatus, setTitleStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const titleTimer = useRef(0);
   const [creating, setCreating] = useState<Creating | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -155,6 +158,14 @@ export function Sidebar({
       ...named.map(({ f, path }): MenuItem => ({ label: path, icon: "folder", disabled: !ok(f.id), onSelect: () => go(f.id) })),
     ]);
   };
+
+  const copyPageTitle = async (p: Entry<Page>) => {
+    const result = await copyTitleText(sidebarPageTitle(p.data.title));
+    setTitleStatus(result.ok ? { ok: true, text: "Title copied" } : { ok: false, text: "Could not copy the title" });
+    clearTimeout(titleTimer.current);
+    titleTimer.current = window.setTimeout(() => setTitleStatus(null), 2000);
+  };
+  useEffect(() => () => clearTimeout(titleTimer.current), []);
 
   const expand = (id: string) => setOpen((o) => (o.has(id) ? o : new Set(o).add(id)));
   const toggle = (id: string) =>
@@ -275,6 +286,7 @@ export function Sidebar({
     { label: p.data.starred ? "Remove from starred" : "Star page", onSelect: () => notes.star(p.id) },
     { label: "Change icon…", icon: "palette", onSelect: () => setIconFor(p) },
     { label: "Copy page link", icon: "copy", onSelect: () => void navigator.clipboard.writeText(location.origin + BASE + "#" + p.id) },
+    { label: "Copy title", icon: "copy", onSelect: () => void copyPageTitle(p) },
     { label: "Open to the side", icon: "split-right", hint: "Ctrl \\", onSelect: () => onOpenSide(p.id) },
     "sep",
     { label: "Rename", icon: "edit", hint: "F2", onSelect: () => setRenaming(p.id) },
@@ -556,6 +568,11 @@ export function Sidebar({
               </button>
             ))}
           </div>
+          {titleStatus && (
+            <p role="status" aria-live="polite" className={`mx-2 mt-3 border border-hair px-2 py-1 text-[12px] ${titleStatus.ok ? "text-muted" : "text-ink"}`}>
+              {titleStatus.text}
+            </p>
+          )}
           <div className="mb-1 mt-4 flex items-center justify-between gap-2 px-2">
             <h2 className="text-xs text-muted">Pages and folders</h2>
             <button
