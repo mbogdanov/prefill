@@ -75,6 +75,7 @@ export function Detail({
   onToggle,
   onDelete,
   onDuplicate,
+  onPromoteSubtask,
   onTag,
   onPick,
   onClose,
@@ -92,6 +93,8 @@ export function Detail({
   onToggle: () => void;
   onDelete: () => void;
   onDuplicate: () => void;
+  /** Move an unfinished subtask out into its own task. */
+  onPromoteSubtask?: (subtaskId: string) => void;
   onTag: (name: string) => void;
   onPick: (focus: PickerFocus) => void;
   onClose: () => void;
@@ -569,6 +572,11 @@ export function Detail({
                     <Down size={12} />
                   </button>
                 </div>
+              )}
+              {!s.done && onPromoteSubtask && (
+                <button type="button" aria-label={`Make subtask a task: ${s.title}`} title="Make a task" onClick={() => onPromoteSubtask(s.id)} className="h-7 border border-hair px-1.5 font-mono text-[11px] text-muted hover:border-ink hover:text-ink max-md:h-9">
+                  Make a task
+                </button>
               )}
               <button type="button" aria-label={`Delete subtask ${s.title}`} onClick={() => setSubs(subs.filter((x) => x.id !== s.id))} className="grid size-7 place-items-center text-muted hover:text-ink max-md:size-9">
                 <Close size={8} />

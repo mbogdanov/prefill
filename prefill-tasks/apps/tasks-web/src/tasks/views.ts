@@ -295,3 +295,10 @@ export function moveSubtask(subs: Subtask[], id: string, delta: -1 | 1): Subtask
   [next[from], next[to]] = [next[to], next[from]];
   return next;
 }
+
+/** What making a subtask its own task takes: the new title and the parent's remaining subtasks. */
+export function subtaskToTask(parent: Task, id: string): { title: string; subtasks: Subtask[] } | null {
+  const sub = parent.subtasks.find((s) => s.id === id);
+  if (!sub || sub.done) return null;
+  return { title: sub.title, subtasks: parent.subtasks.filter((s) => s.id !== id) };
+}

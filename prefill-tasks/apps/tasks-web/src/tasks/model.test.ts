@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { addDays, dayKey, daysBetween, dueLabel, parseDay, timeLabel } from "./dates.ts";
 import { parseQuick, cleanTag } from "./quick.ts";
 import { parseEstimate, parseSentence, tokenKey } from "./sentence.ts";
-import { adoptSections, byList, bySection, counts, inList, logbook, minutesLeft, moveSubtask, orderBetween, retag, sectionOf, today, upcoming, viewFromPath, viewPath, withTag } from "./views.ts";
+import { adoptSections, byList, bySection, counts, inList, logbook, minutesLeft, moveSubtask, orderBetween, retag, sectionOf, subtaskToTask, today, upcoming, viewFromPath, viewPath, withTag } from "./views.ts";
 import { newTask, normalize, type Entry, type Task } from "./types.ts";
 
 const DAY = "2026-12-11"; // a Friday
@@ -113,6 +113,13 @@ test("overdue tasks stay in place with the celebration while completing", () => 
   const always = today([openLate, olderDone, task({ due: DAY })], DAY, new Set(), "always");
   assert.ok(always.overdue.includes(olderDone));
   assert.deepEqual(always.openOverdue, [openLate]);
+});
+
+test("an unfinished subtask becomes its own task, done ones do not", () => {
+  const parent = task({ subtasks: [{ id: "s1", title: "Book the room", done: false }, { id: "s2", title: "Send invite", done: true }] });
+  assert.deepEqual(subtaskToTask(parent.data, "s1"), { title: "Book the room", subtasks: [{ id: "s2", title: "Send invite", done: true }] });
+  assert.equal(subtaskToTask(parent.data, "s2"), null);
+  assert.equal(subtaskToTask(parent.data, "nope"), null);
 });
 
 test("old completed-task preference migrates to showCompleted", () => {

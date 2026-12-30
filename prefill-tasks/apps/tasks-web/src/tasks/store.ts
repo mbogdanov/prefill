@@ -8,7 +8,7 @@ import { report } from "../report";
 import { DEFAULT_PREFS, normalize, type Content, type Entry, type List, type Prefs, type Task } from "./types";
 import { PATTERNS, newTask, type Repeat } from "./types";
 import { nextOccurrence, reopenOccurrence } from "./recurrence";
-import { adoptSections } from "./views";
+import { adoptSections, subtaskToTask } from "./views";
 import { preserveAttachment,fileStore, type FileStore } from "./files";
 
 export type Status = "loading" | "ready" | "error";
@@ -287,6 +287,22 @@ export function useTasks(backend: Backend, onUsage?: (bytes: number) => void) {
       );
     },
     addTask: (fields: Partial<Task> & { title: string }) => create(newTask(fields)),
+    /**
+     * Make an unfinished subtask its own task in the same list and section. The subtask is
+     * removed from its parent only after the new task has saved, so a failed save loses nothing.
+     */
+    promoteSubtask: async (taskId: string, subtaskId: string): Promise<boolean> => {
+      const parent = entries.current.get(taskId)?.data;
+      if (!parent || parent.type !== "task") return false;
+      const plan = subtaskToTask(parent, subtaskId);
+      if (!plan) return false;
+      const nextId = create(newTask({ title: plan.title, list: parent.list, section: parent.section }));
+      await chains.current.get(nextId);
+      if (dirty.current.has(nextId)) return false;
+      const now = entries.current.get(taskId)?.data;
+      if (now && now.type === "task" && now.subtasks.some((s) => s.id === subtaskId)) change<Task>(taskId, { subtasks: now.subtasks.filter((s) => s.id !== subtaskId) });
+      return true;
+    },
     editTask: (id: string, patch: Partial<Task>) => change<Task>(id, patch),
     /**
      * Completing stamps the time; undoing clears it. Finishing a repeating task makes the next

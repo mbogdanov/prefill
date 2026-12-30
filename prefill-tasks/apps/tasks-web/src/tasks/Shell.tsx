@@ -591,6 +591,7 @@ export function TasksApp({
       onToggle={() => toggle(openTask.id)}
       onDelete={() => removeTask(openTask.id)}
       onDuplicate={() => duplicate(openTask.id)}
+      onPromoteSubtask={(subId) => void store.promoteSubtask(openTask.id, subId)}
       onTag={(name) => go({ kind: "tag", name })}
       onPick={(focus) => setPicker({ id: openTask.id, focus })}
       onClose={() => setOpen(null)}
