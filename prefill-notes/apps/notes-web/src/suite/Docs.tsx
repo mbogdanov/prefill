@@ -1654,6 +1654,7 @@ export function Docs({
   const [, refresh] = useState(0);
   const [menu, setMenu] = useState<string | null>(null);
   const [finding, setFinding] = useState(false);
+  const [findSeed, setFindSeed] = useState<{ text: string; nonce: number }>({ text: "", nonce: 0 });
   const [panel, setPanel] = useState(false);
   const [focus, setFocus] = useState(false);
   const [pageSetupOpen, setPageSetupOpen] = useState(false);
@@ -1958,6 +1959,9 @@ export function Docs({
         setLinkError("");
         linkWasActive.current = false;
         setMenu(null);
+        const { from, to } = editor.state.selection;
+        const picked = from !== to ? editor.state.doc.textBetween(from, to, "\n") : "";
+        setFindSeed((s) => ({ text: picked.includes("\n") ? "" : picked, nonce: s.nonce + 1 }));
         setFinding(true);
         return;
       }
@@ -1970,6 +1974,7 @@ export function Docs({
         setLinkError("");
         linkWasActive.current = false;
         setMenu(null);
+        setFindSeed((s) => ({ text: "", nonce: s.nonce + 1 }));
         setFinding(true);
         return;
       }
@@ -3042,7 +3047,7 @@ export function Docs({
           </button>
         )}
 
-        {finding && <DocFind editor={editor} close={() => { setFinding(false); editor.commands.focus(); }} />}
+        {finding && <DocFind editor={editor} seed={findSeed} close={() => { setFinding(false); editor.commands.focus(); }} />}
 
         {/* Floating Anchored Link Popover */}
         {linkViewVisible && currentLinkHref && (

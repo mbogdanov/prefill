@@ -3,10 +3,12 @@ import { closeHistory } from "@tiptap/pm/history";
 import type { Node } from "@tiptap/pm/model";
 import type { EditorState } from "@tiptap/pm/state";
 
-export function findText(doc: Node, query: string, options?: { matchCase?: boolean }): Range[] {
+export function findText(doc: Node, query: string, options?: { matchCase?: boolean; wholeWord?: boolean }): Range[] {
   if (!query) return [];
   const flags = options?.matchCase ? "gu" : "giu";
-  const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), flags);
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const source = options?.wholeWord ? `(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])` : escaped;
+  const pattern = new RegExp(source, flags);
   const matches: Range[] = [];
   let start = 0;
   let text = "";

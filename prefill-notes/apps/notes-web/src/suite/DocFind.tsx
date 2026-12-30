@@ -16,14 +16,15 @@ const plugin = new Plugin({
   props: { decorations: (state) => highlight.getState(state) },
 });
 
-export function DocFind({ editor, close }: { editor: Editor; close: () => void }) {
+export function DocFind({ editor, close, seed }: { editor: Editor; close: () => void; seed?: { text: string; nonce: number } }) {
   const input = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(seed?.text ?? "");
   const [replacement, setReplacement] = useState("");
   const [matchCase, setMatchCase] = useState(false);
+  const [wholeWord, setWholeWord] = useState(false);
   const [start, setStart] = useState(0);
   const doc = editor.state.doc;
-  const matches = useMemo(() => findText(doc, query, { matchCase }), [doc, query, matchCase]);
+  const matches = useMemo(() => findText(doc, query, { matchCase, wholeWord }), [doc, query, matchCase, wholeWord]);
   const foundIndex = matches.findIndex((m) => m.from >= start);
   const index = foundIndex >= 0 ? foundIndex : 0;
   const current = matches[index];
@@ -32,6 +33,17 @@ export function DocFind({ editor, close }: { editor: Editor; close: () => void }
     editor.registerPlugin(plugin);
     return () => { editor.unregisterPlugin(highlight); };
   }, [editor]);
+
+  useEffect(() => {
+    if (!seed) return;
+    setQuery(seed.text);
+    setStart(0);
+    const el = input.current;
+    if (el) {
+      el.focus();
+      el.select();
+    }
+  }, [seed]);
 
   useEffect(() => {
     if (editor.isDestroyed || editor.state.doc !== doc) return;
@@ -108,6 +120,19 @@ export function DocFind({ editor, close }: { editor: Editor; close: () => void }
           }}
         >
           Aa
+        </button>
+        <button
+          type="button"
+          className="doc-find-case"
+          aria-label="Match whole word"
+          aria-pressed={wholeWord}
+          title="Match whole word"
+          onClick={() => {
+            setWholeWord((w) => !w);
+            setStart(0);
+          }}
+        >
+          Ab
         </button>
         <span role="status">{query && (current ? `${index + 1} of ${matches.length}` : "No matches")}</span>
         <button type="button" aria-label="Previous match" disabled={!current} onClick={() => step(-1)}>

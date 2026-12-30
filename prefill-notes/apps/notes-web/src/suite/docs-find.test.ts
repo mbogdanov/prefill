@@ -54,3 +54,17 @@ test("matchCase filters matches by exact letter casing", () => {
   const hits = findText(doc, "ORION", { matchCase: true });
   assert.deepEqual(hits.map(({ from, to }) => doc.textBetween(from, to)), ["ORION"]);
 });
+
+test("wholeWord matches only on word boundaries and combines with matchCase", () => {
+  const d = schema.node("doc", null, [
+    paragraph(text("cat catalog scatter cat. cat_ 猫と猫 "), text("CAT", "bold")),
+  ]);
+  assert.deepEqual(findText(d, "cat", { wholeWord: true }).map(({ from, to }) => d.textBetween(from, to)), ["cat", "cat", "CAT"]);
+  assert.deepEqual(findText(d, "cat", { wholeWord: true, matchCase: true }).map(({ from, to }) => d.textBetween(from, to)), ["cat", "cat"]);
+  assert.deepEqual(findText(d, "cat", { wholeWord: true, matchCase: true }).length, 2);
+  assert.equal(findText(d, "catalog", { wholeWord: true }).length, 1);
+  assert.equal(findText(d, "cat", { wholeWord: true }).some(({ from, to }) => d.textBetween(from, to) === "cat_"), false);
+  const uni = schema.node("doc", null, [paragraph(text("猫、猫 猫"))]);
+  assert.equal(findText(uni, "猫", { wholeWord: true }).length, 3);
+  assert.equal(findText(d, "cat", { wholeWord: true }).length, 3);
+});
