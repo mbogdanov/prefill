@@ -175,6 +175,29 @@ test("stepNumberFormatDecimals increments and decrements cleanly", () => {
   assert.equal(stepNumberFormatDecimals('"$"#,##0', -1), '"$"#,##0');
   assert.equal(stepNumberFormatDecimals("0.00%", -1), "0.0%");
   assert.equal(stepNumberFormatDecimals("0%", 1), "0.0%");
+  // Unquoted currency keeps its symbol.
+  assert.equal(stepNumberFormatDecimals("$#,##0.00", 1), "$#,##0.000");
+  assert.equal(stepNumberFormatDecimals("€#,##0.00", -1), "€#,##0.0");
+  // Multi-section formats keep every section and their symbols.
+  assert.equal(
+    stepNumberFormatDecimals('$#,##0.00;($#,##0.00);"-"', 1),
+    '$#,##0.000;($#,##0.000);"-"',
+  );
+  // Built-in Accounting preset keeps its layout and other sections.
+  const accounting = '_($* #,##0.00_);_($* (#,##0.00);_($* "-"??_);_(@_)';
+  assert.equal(
+    stepNumberFormatDecimals(accounting, -1),
+    '_($* #,##0.0_);_($* (#,##0.0);_($* "-"??_);_(@_)',
+  );
+  assert.equal(
+    stepNumberFormatDecimals(accounting, 1),
+    '_($* #,##0.000_);_($* (#,##0.000);_($* "-"??_);_(@_)',
+  );
+  // Date and time formats are left alone.
+  for (const fmt of ["yyyy-mm-dd", "mm/dd/yyyy", "hh:mm:ss", "dd-mmm-yy"]) {
+    assert.equal(stepNumberFormatDecimals(fmt, 1), fmt);
+    assert.equal(stepNumberFormatDecimals(fmt, -1), fmt);
+  }
 });
 
 test("contrastTextColor picks light text on dark fills and dark text on light fills", () => {

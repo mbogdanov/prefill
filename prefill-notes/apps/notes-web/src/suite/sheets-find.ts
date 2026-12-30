@@ -1,5 +1,6 @@
 import type { Model } from "@ironcalc/wasm-xlsx";
 import { col } from "./grid.ts";
+import { isDateTimeFormat } from "./viz.ts";
 import { populatedCells } from "./workbook.ts";
 
 export interface FindOptions {
@@ -191,13 +192,20 @@ export function stepNumberFormatDecimals(numFmt: string, delta: 1 | -1): string 
     const next = Math.max(0, Math.min(8, cur + delta));
     return next === 0 ? "0E+00" : `0.${"0".repeat(next)}E+00`;
   }
-  // Currency or plain grouped numbers
-  const currencyMatch = /^"([^"]+)"/.exec(fmt);
-  const decMatch = /[#0]\.(0+)/.exec(fmt);
-  const cur = decMatch?.[1]?.length ?? 0;
-  const next = Math.max(0, Math.min(8, cur + delta));
-  const dec = next === 0 ? "" : `.${"0".repeat(next)}`;
-  if (currencyMatch) return `"${currencyMatch[1]}"#,##0${dec}`;
-  if (fmt.includes(",")) return `#,##0${dec}`;
-  return `0${dec}`;
+  // Date/time formats must not become raw numbers.
+  if (isDateTimeFormat(fmt)) return fmt;
+  // Currency, accounting or plain formats, with one or more sections.
+  return fmt
+    .split(";")
+    .map((section) => stepSectionDecimals(section, delta))
+    .join(";");
+}
+
+function stepSectionDecimals(section: string, delta: 1 | -1): string {
+  const number = /[#0][#0,]*(?:\.(0+))?/.exec(section);
+  if (!number) return section;
+  const decimals = number[1]?.length ?? 0;
+  const next = Math.max(0, Math.min(8, decimals + delta));
+  const body = next === 0 ? number[0].replace(/\.0+$/, "") : `${number[0].replace(/\.0+$/, "")}.${"0".repeat(next)}`;
+  return section.slice(0, number.index) + body + section.slice(number.index + number[0].length);
 }
