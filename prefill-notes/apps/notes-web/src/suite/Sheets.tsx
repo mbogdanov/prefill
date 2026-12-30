@@ -18,6 +18,7 @@ import {
 } from "./workbook";
 import { col, csv, parseCSV, selectionCsv, selectionSummary } from "./grid";
 import { formatNumericCount } from "./sheet-stats";
+import { copySummaryValue, summaryCopyEntries, type SummaryEntry } from "./sheet-summary-copy";
 import { MAX_CHART_CELLS, populatedBlock, readSelection, selectionFromRange, vizFrom, type Selection } from "./viz";
 import {
   activeFormulaFunction,
@@ -1498,7 +1499,11 @@ export default function Sheets({
   const summary = sel ? selectionSummary(sel.cells, selRows * selCols) : null;
   const stats = summary === "too-large" ? null : summary;
   const selectionHint = summary === "too-large" ? "Selection too large to summarize" : "";
-  const fmtNum = (n: number) => (Math.abs(n) >= 1000 ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : String(Math.round(n * 100) / 100));
+  const copyable = summaryCopyEntries(summary);
+  const copyTotal = async (entry: SummaryEntry, target?: Element | null) => {
+    const result = await copySummaryValue(entry.value);
+    flash(result.ok ? `${entry.label} copied` : "Could not copy: clipboard access was blocked", target);
+  };
 
   const applyStyle = (path: string, value: string) => {
     try {
@@ -2536,12 +2541,18 @@ export default function Sheets({
         )}
         {stats ? (
           <span className="sheet-stats-nums">
-            <span><b>Sum</b> {fmtNum(stats.sum)}</span>
-            <span><b>Avg</b> {fmtNum(stats.avg)}</span>
-            <span><b>Median</b> {fmtNum(stats.median)}</span>
-            <span><b>Numeric</b> {formatNumericCount(stats.count, selRows * selCols)}</span>
-            <span><b>Min</b> {fmtNum(stats.min)}</span>
-            <span><b>Max</b> {fmtNum(stats.max)}</span>
+            {copyable.map((entry) => (
+              <button
+                key={entry.key}
+                type="button"
+                title={`Copy ${entry.label}`}
+                aria-label={`Copy ${entry.label}: ${entry.value}`}
+                onClick={(e) => void copyTotal(entry, e.currentTarget)}
+                className="sheet-stat-copy inline-flex items-baseline gap-1 bg-transparent px-0 text-left hover:text-ink focus-visible:outline focus-visible:outline-1 focus-visible:outline-ink"
+              >
+                <b>{entry.short}</b> {entry.key === "count" ? formatNumericCount(Number(entry.value), selRows * selCols) : entry.value}
+              </button>
+            ))}
           </span>
         ) : (
           <span className="sheet-stats-hint">{selectionHint || "Select cells to see sum, average, median, count, min and max"}</span>
@@ -2559,10 +2570,15 @@ export default function Sheets({
           <span className="sheet-bottom-summary font-mono" data-range={(!sel?.single && (stats || selectionHint)) ? true : undefined} data-incomplete={summary === "too-large" || undefined}>
             {sel?.single ? sel.cells[0]?.text || "Empty cell" : stats ? (
               <>
-                <span>Numeric {formatNumericCount(stats.count, selRows * selCols)}</span>
-                <span>Sum {fmtNum(stats.sum)}</span>
-                <span>Avg {fmtNum(stats.avg)}</span>
-                <span>Median {fmtNum(stats.median)}</span>
+                {["count", "sum", "avg", "median"].map((key) => {
+                  const entry = copyable.find((e) => e.key === key);
+                  if (!entry) return null;
+                  return (
+                    <button key={entry.key} type="button" title={`Copy ${entry.label}`} aria-label={`Copy ${entry.label}: ${entry.value}`} onClick={(e) => void copyTotal(entry, e.currentTarget)} className="bg-transparent p-0 font-mono text-inherit">
+                      {entry.key === "count" ? `Numeric ${formatNumericCount(Number(entry.value), selRows * selCols)}` : `${entry.short} ${entry.value}`}
+                    </button>
+                  );
+                })}
               </>
             ) : selectionHint}
           </span>
