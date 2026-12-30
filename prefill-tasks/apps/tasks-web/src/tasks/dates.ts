@@ -48,6 +48,12 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((parseDay(to).getTime() - parseDay(from).getTime()) / 86_400_000);
 }
 
+/** The next Saturday after `today`: tomorrow on Friday, a week away on Saturday itself. */
+export function nextSaturday(today: string): string {
+  const days = (6 - parseDay(today).getDay() + 7) % 7 || 7;
+  return addDays(today, days);
+}
+
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const WEEKDAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

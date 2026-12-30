@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TaskDialog } from "./TaskDialog";
-import { addDays, parseDay, dayKey, shortDate, startOfWeek, timeLabel, weekdayLetters } from "./dates";
+import { addDays, nextSaturday, parseDay, dayKey, shortDate, startOfWeek, timeLabel, weekdayLetters } from "./dates";
 import { Back, Chevron } from "./pixels";
 import type { Repeat } from "./types";
 import { firstDue, parseTime, parseWhen, remindLabel, repeatLabel } from "./when";
@@ -150,6 +150,7 @@ export function DatePicker({
   const picks: [string, string | null][] = [
     ["Today", today],
     ["Tomorrow", addDays(today, 1)],
+    ["Next Saturday", nextSaturday(today)],
     ["Next week", nextMonday],
     ["No date", null],
   ];

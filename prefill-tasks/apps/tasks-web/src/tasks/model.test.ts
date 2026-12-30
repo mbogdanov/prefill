@@ -4,7 +4,7 @@ import { followingDue, nextDue, parseWhen, remindAt, repeatLabel } from "./when.
 import { nextOccurrence, reopenOccurrence } from "./recurrence.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDays, dayKey, daysBetween, dueLabel, parseDay, timeLabel } from "./dates.ts";
+import { addDays, dayKey, daysBetween, dueLabel, nextSaturday, parseDay, timeLabel } from "./dates.ts";
 import { parseQuick, cleanTag } from "./quick.ts";
 import { parseEstimate, parseSentence, tokenKey } from "./sentence.ts";
 import { adoptSections, byList, bySection, counts, inList, logbook, minutesLeft, moveSubtask, orderBetween, retag, sectionOf, today, upcoming, viewFromPath, viewPath, withTag } from "./views.ts";
@@ -21,6 +21,13 @@ test("days", () => {
   assert.equal(addDays("2027-03-01", -1), "2027-02-28");
   assert.equal(daysBetween(DAY, "2026-12-18"), 7);
   assert.equal(dayKey(new Date(2026, 0, 5)), "2026-01-05");
+});
+
+test("next Saturday is the Saturday after today", () => {
+  assert.equal(nextSaturday("2026-12-11"), "2026-12-12"); // Friday -> tomorrow
+  assert.equal(nextSaturday("2026-12-12"), "2026-12-19"); // Saturday -> a week away
+  assert.equal(nextSaturday("2026-12-13"), "2026-12-19"); // Sunday -> next Saturday
+  assert.equal(nextSaturday("2026-12-30"), "2027-01-02"); // crosses the year
 });
 
 test("due labels read like the design", () => {
