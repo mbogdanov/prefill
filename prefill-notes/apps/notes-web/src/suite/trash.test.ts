@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { collectDescendants, confirmBulkTrash, confirmRecursiveTrash, planBulkTrash, planRecursiveRestore, planRecursiveTrash } from "./trash.ts";
+import { collectDescendants, confirmBulkTrash, confirmRecursiveTrash, planBulkTrash, planRecursiveRestore, planRecursiveDeleteForever, planRecursiveTrash } from "./trash.ts";
 
 const folder = { id: "folder", data: { type: "folder" } };
 const child = { id: "child", data: { type: "file", parent: "folder" } };
@@ -113,4 +113,32 @@ test("confirmRecursiveTrash formats folder descendant count and respects cancel"
   );
   assert.equal(ok, false);
   assert.deepEqual(trashed, []);
+});
+
+test("recursive delete forever collects trashed descendants and skips live ones", () => {
+  const folder = { id: "f", data: { type: "folder", driveTrash: 10 } };
+  const sub = { id: "s", data: { type: "folder", parent: "f", driveTrash: 10 } };
+  const trashedFile = { id: "t", data: { type: "file", parent: "f", driveTrash: 10 } };
+  const liveFile = { id: "l", data: { type: "file", parent: "f" } };
+  const deep = { id: "d", data: { type: "file", parent: "s", driveTrash: 20 } };
+  const plan = planRecursiveDeleteForever([folder, sub, trashedFile, liveFile, deep], [folder]);
+  assert.deepEqual(plan.items.map((i) => i.id).sort(), ["d", "f", "s", "t"]);
+  assert.equal(plan.descendantCount, 3);
+  assert.equal(plan.folderCount, 1);
+});
+
+test("recursive delete forever deduplicates parent and child selections and is cycle-safe", () => {
+  const a = { id: "a", data: { type: "folder", parent: "b", driveTrash: 1 } };
+  const b = { id: "b", data: { type: "folder", parent: "a", driveTrash: 1 } };
+  const child = { id: "c", data: { type: "file", parent: "a", driveTrash: 1 } };
+  const plan = planRecursiveDeleteForever([a, b, child], [a, child]);
+  assert.deepEqual(plan.items.map((i) => i.id).sort(), ["a", "b", "c"]);
+  assert.equal(plan.descendantCount, 1);
+});
+
+test("recursive delete forever ignores untrashed selections", () => {
+  const live = { id: "x", data: { type: "file" } };
+  const plan = planRecursiveDeleteForever([live], [live]);
+  assert.deepEqual(plan.items, []);
+  assert.equal(plan.descendantCount, 0);
 });

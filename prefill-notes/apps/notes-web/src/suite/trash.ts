@@ -91,6 +91,38 @@ export function planRecursiveRestore<T extends TrashItem>(items: readonly T[], s
   return result;
 }
 
+/**
+ * Plan a recursive permanent delete for trashed items.
+ * Trashed folders pull in all trashed descendants, deduplicated across the selection.
+ */
+export function planRecursiveDeleteForever<T extends TrashItem>(items: readonly T[], selection: readonly T[]) {
+  const result: T[] = [];
+  const included = new Set<string>();
+  const selectedIds = new Set(selection.map((i) => i.id));
+  let folderCount = 0;
+  let descendantCount = 0;
+
+  for (const item of selection) {
+    if (!item.data.driveTrash) continue;
+    if (!included.has(item.id)) {
+      included.add(item.id);
+      result.push(item);
+    }
+    if (item.data.type === "folder") {
+      folderCount++;
+      const descendants = collectDescendants(items, item.id, (d) => !!d.data.driveTrash);
+      for (const d of descendants) {
+        if (!included.has(d.id)) {
+          included.add(d.id);
+          result.push(d);
+          if (!selectedIds.has(d.id)) descendantCount++;
+        }
+      }
+    }
+  }
+  return { items: result, folderCount, descendantCount };
+}
+
 export async function confirmRecursiveTrash<T>(
   targets: readonly T[],
   folderCount: number,

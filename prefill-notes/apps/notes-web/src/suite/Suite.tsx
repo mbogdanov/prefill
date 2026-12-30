@@ -17,7 +17,7 @@ import { usePhone } from "../device";
 import { modKey } from "../platform";
 import { exportFolder } from "./export";
 import { moveWouldCycle } from "./move";
-import { confirmRecursiveTrash, planRecursiveRestore, planRecursiveTrash } from "./trash";
+import { confirmRecursiveTrash, planRecursiveDeleteForever, planRecursiveRestore, planRecursiveTrash } from "./trash";
 import { selectedFileBytes } from "./bulk-selection";
 import { BulkSelectionSummary } from "./BulkSelectionSummary";
 import { scanDuplicateFiles, startDuplicateScan } from "./duplicates";
@@ -1497,9 +1497,15 @@ export default function Suite(props: Props) {
     await save({ id: crypto.randomUUID(), source: "drive", version: 0, data: cloned });
     say(`Created ${copyName}`);
   }
-  async function deleteForeverBatch(targets: Item[], confirmMessage?: string) {
-    if (!targets.length) return;
-    if (confirmMessage && !(await askConfirm(confirmMessage, "Delete permanently"))) return;
+  async function deleteForeverBatch(selection: Item[], confirmMessage?: string) {
+    if (!selection.length) return;
+    const plan = planRecursiveDeleteForever(itemsRef.current, selection);
+    const targets = plan.items;
+    const message =
+      confirmMessage && plan.descendantCount > 0
+        ? confirmMessage + ` Includes ${plan.descendantCount} trashed item${plan.descendantCount === 1 ? "" : "s"} inside.`
+        : confirmMessage;
+    if (message && !(await askConfirm(message, "Delete permanently"))) return;
     const deletedIds = new Set<string>();
     const failures: string[] = [];
     for (const target of targets) {
@@ -2600,7 +2606,7 @@ export default function Suite(props: Props) {
                           const sub =
                             t === "folder"
                               ? (() => {
-                                  const n = items.filter((v) => v.data.parent === i.id && !v.data.driveTrash).length;
+                                  const n = items.filter((v) => v.data.parent === i.id && (view === "Trash" ? !!v.data.driveTrash : !v.data.driveTrash)).length;
                                   return `${n} ${n === 1 ? "item" : "items"}`;
                                 })()
                               : app === "docs" || t === "docs"
@@ -2823,7 +2829,7 @@ export default function Suite(props: Props) {
                           const sub =
                             t === "folder"
                               ? (() => {
-                                  const n = items.filter((v) => v.data.parent === i.id && !v.data.driveTrash).length;
+                                  const n = items.filter((v) => v.data.parent === i.id && (view === "Trash" ? !!v.data.driveTrash : !v.data.driveTrash)).length;
                                   return `Folder · ${n} ${n === 1 ? "item" : "items"}`;
                                 })()
                               : t === "docs"
